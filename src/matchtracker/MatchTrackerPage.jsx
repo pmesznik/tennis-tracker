@@ -87,6 +87,8 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt)));
     }
   };
+  // Mecz (i licznik całkowitego czasu) rusza dopiero po kliknięciu play.
+  const handleStart = () => applyPause({ startedAt: Date.now() });
   const handlePause = () => applyPause({ pausedAt: Date.now() });
   const handleResume = () => applyPause({ pausedMs: pausedMs + (Date.now() - match.pausedAt), pausedAt: null });
   const score = computeScore(rules, match.pointLog, match.initialServer || TEAM1, match.startedAt);
@@ -120,7 +122,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // początku jej pierwszego gemu serwisowego (patrz handlePickOtherTeamServer
   // niżej), nie wcześniej.
   const handleSelectServer = (team, playerName) => {
-    const patch = { initialServer: team, startedAt: Date.now() };
+    const patch = { initialServer: team };
     if (match.isDoubles) {
       patch.serverOrder = { [team]: [playerName, otherPlayerInTeam(team, playerName)] };
     }
@@ -471,16 +473,17 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // Zmiana stron: po nieparzystym gemie w secie albo po zakończonym secie, gdy
   // trwa świeży gem 0:0. Wtedy chip pauzy jest podświetlony.
   const atBreak = !paused && changeover;
+  const notStarted = match.startedAt == null;
   const PauseChip = (
-    <button onClick={paused ? handleResume : handlePause} aria-pressed={paused} aria-label={paused ? tr("tracker.resume") : tr("tracker.pause")} title={paused ? tr("tracker.resume") : tr("tracker.pause")} style={{
-      background: paused ? t.accent : atBreak ? t.tonalStrong : t.tonal,
-      color: paused ? "#0A0A12" : t.text,
+    <button onClick={notStarted ? handleStart : paused ? handleResume : handlePause} aria-pressed={paused} aria-label={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} title={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} style={{
+      background: paused || notStarted ? t.accent : atBreak ? t.tonalStrong : t.tonal,
+      color: paused || notStarted ? "#0A0A12" : t.text,
       border: `1px solid ${paused || atBreak ? t.accent : "transparent"}`,
       borderRadius: 999, padding: "0 14px", minWidth: 44, justifyContent: "center", minHeight: 40, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
       display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap",
-    }}><Icon name={paused ? "play" : "pause"} size={20} /></button>
+    }}><Icon name={paused || notStarted ? "play" : "pause"} size={20} /></button>
   );
-  const pausedStyle = paused ? { opacity: 0.4, pointerEvents: "none" } : null;
+  const pausedStyle = paused || notStarted ? { opacity: 0.4, pointerEvents: "none" } : null;
   const TopRow = (
     <div style={{ display: "flex", alignItems: "center", padding: "2px 12px 6px", gap: 6, justifyContent: "space-between" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
@@ -497,7 +500,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
         )}
       </div>
       {PauseChip}
-      <button onClick={handleUndo} disabled={match.pointLog.length === 0 || paused} style={{
+      <button onClick={handleUndo} disabled={match.pointLog.length === 0 || paused || notStarted} style={{
         background: match.pointLog.length ? t.tonal : "transparent", border: "none",
         color: match.pointLog.length ? t.text : t.textMuted, borderRadius: 999, padding: "0 14px", minHeight: 40,
         fontWeight: 650, fontSize: 13, cursor: match.pointLog.length ? "pointer" : "default", fontFamily: "inherit",
