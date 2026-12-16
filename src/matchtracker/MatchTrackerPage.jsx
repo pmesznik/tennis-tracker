@@ -20,8 +20,9 @@ const INITIAL_STAGE = { name: "serve1", rallyCount: 0, shotType: "forehand", atN
 
 // Migawka wyniku wysyłana do Firebase, gdy mecz jest udostępniony na żywo —
 // widz na stronie share-site widzi dokładnie te pola.
-function buildLivePayload(match, score) {
+function buildLivePayload(match, score, secondServe = false) {
   return {
+    ...(secondServe ? { s2: 1 } : {}), // po błędzie pierwszego serwisu: widz widzi „2. SERWIS”
     t1: (match.team1?.names || []).filter(Boolean),
     t2: (match.team2?.names || []).filter(Boolean),
     sets: match.endReason ? earlySetsRow(match) : buildSetRow(match.rules, score),
@@ -540,7 +541,10 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const goToRally = (serveUsed) => setStage((s) => ({ ...s, name: "rally", serveUsed, rallyCount: 0 }));
 
   const handleAce = (serveUsed) => commitPoint(pointServer, { serve: serveUsed, serveResult: "ace", endType: "ace" });
-  const handleFault1 = () => setStage((s) => ({ ...s, name: "serve2" }));
+  const handleFault1 = () => {
+    setStage((s) => ({ ...s, name: "serve2" }));
+    if (match.liveShareEnabled && match.initialServer) publishLiveScore(match.id, buildLivePayload(match, score, true));
+  };
   const handleDoubleFault = () => commitPoint(returner, { serve: "2nd", serveResult: "doubleFault", endType: "doubleFault" });
   const handleReturnWinner = (serveUsed) => commitPoint(returner, { serve: serveUsed, endType: "winner", endBy: returner });
   const handleReturnError = (serveUsed) => commitPoint(pointServer, { serve: serveUsed, endType: "unforcedError", endBy: returner });

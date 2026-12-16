@@ -163,6 +163,7 @@
   .stl.k-tiebreak{ color:#a78bfa; }
   .stl.k-changeover{ color:var(--text-muted); }
   .stl.k-paused{ color:#ef4444; }
+  .stl.k-serve2{ color:#f0a93a; }
   .stl.k-won{ color:var(--accent); font-size:22px; }
   .stl.k-won small{ display:block; font-size:12px; letter-spacing:0.18em; color:var(--text-muted); margin-bottom:3px; }
   .sc.redball svg g{ fill:#ef4444; }
@@ -422,6 +423,8 @@
   function statusText(data, t1, t2) {
     if (data.paused && data.ss !== "changeover") return ["paused", "PRZERWA"];
     const k = data.ss;
+    // 2. serwis ustępuje piłkom (meczowa, setowa, break point) i zmianie stron
+    if (data.s2 && !data.matchWinner && !["matchpoint", "setpoint", "breakpoint", "changeover"].includes(k)) return ["serve2", "2. SERWIS"];
     if (!k) return ["", ""];
     if (k === "advantage") {
       const nm = String(data.sw === "team2" ? t2 : t1).split(" ")[0];
