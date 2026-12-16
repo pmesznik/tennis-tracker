@@ -9,6 +9,13 @@ const mk = (winners, extra = {}) => ({
 });
 
 describe("buildLiveExtras", () => {
+  it("podwójny błąd jako ostatni punkt ustawia dfn i dfs", () => {
+    const m = mk(["team2"]);
+    m.pointLog[0].endType = "doubleFault";
+    const e = buildLiveExtras(m, computeScore(rules, m.pointLog, "team1", m.startedAt), 5000);
+    expect(e.dfn).toBe(1);
+    expect(e.dfs).toBe("team1");
+  });
   it("zegary, punkty i bieżący gem", () => {
     const m = mk(["team1", "team1", "team1", "team1", "team2", "team1"]);
     const sc = computeScore(rules, m.pointLog, "team1", m.startedAt);

@@ -24,6 +24,9 @@ export function buildLiveExtras(match, score, nowMs = Date.now()) {
     ex.ps = start != null ? Math.max(0, activeNow - start) : null;
   }
   ex.pts = [log.filter((p) => p.winner === TEAM1).length, log.filter((p) => p.winner !== TEAM1).length];
+  // dfn = numer punktu zakończonego podwójnym błędem, dfs = serwujący; widz pokazuje napis przez kilka sekund
+  const lastPt = log[log.length - 1];
+  if (lastPt?.endType === "doubleFault") { ex.dfn = log.length; ex.dfs = lastPt.server; }
   if (log.length > 1) ex.fl = flowSeries(log, 80);
   try {
     const tl = match.rules && log.length ? buildTimeline(match) : null;

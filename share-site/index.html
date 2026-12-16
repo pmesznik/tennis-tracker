@@ -163,6 +163,7 @@
   .stl.k-tiebreak{ color:#a78bfa; }
   .stl.k-changeover{ color:var(--text-muted); }
   .stl.k-paused{ color:#ef4444; }
+  .stl.k-doublefault{ color:#ef4444; }
   .stl.k-won{ color:var(--accent); font-size:22px; }
   .stl.k-won small{ display:block; font-size:12px; letter-spacing:0.18em; color:var(--text-muted); margin-bottom:3px; }
   .sc.redball svg g{ fill:#ef4444; }
@@ -417,8 +418,11 @@
   }
 
   const STATUS_TXT = { matchpoint: "PIŁKA MECZOWA", setpoint: "PIŁKA SETOWA", breakpoint: "BREAK POINT", tiebreak: "TIE-BREAK", deuce: "RÓWNOWAGA", changeover: "ZMIANA STRON" };
+  // Napis o podwójnym błędzie widać ok. 5 s od odebrania punktu, potem wraca zwykły status.
+  let dfSeen = 0, dfUntil = 0, dfTimer = null;
   function statusText(data, t1, t2) {
     if (data.paused) return ["paused", "PRZERWA"];
+    if (data.dfn && Date.now() < dfUntil) return ["doublefault", "PODWÓJNY BŁĄD " + String(data.dfs === "team2" ? t2 : t1).split(" ")[0].toUpperCase()];
     const k = data.ss;
     if (!k) return ["", ""];
     if (k === "advantage") {
@@ -429,6 +433,10 @@
   }
 
   function renderLive2(data) {
+    if (data.dfn && data.dfn !== dfSeen) {
+      dfSeen = data.dfn; dfUntil = Date.now() + 5000;
+      clearTimeout(dfTimer); dfTimer = setTimeout(() => renderLive2(data), 5100);
+    }
     const card = $id("card");
     card.classList.add("wide");
     const content = $id("content");
