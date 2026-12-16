@@ -456,7 +456,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const matchClock = match.startedAt != null && (
     <>
       <span title={tr("tracker.totalClockTitle")}><ClockChip ms={now - match.startedAt} tone="accent" pulse /></span>
-      {(paused || pausedMs > 0) && (
+      {!narrow && (paused || pausedMs > 0) && (
         <span title={tr("tracker.playClockTitle")}><ClockChip ms={activeNow - match.startedAt} tone="muted" small /></span>
       )}
     </>
