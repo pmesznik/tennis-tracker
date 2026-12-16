@@ -41,7 +41,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const { t, scoreStyle } = useThemeCtx();
   const { t: tr } = useLang();
   const vh = useViewportH();
-  const narrow = window.innerWidth < 400; // wąski telefon: przyciski w rzędzie tylko jako ikony
+  const narrow = window.innerWidth < 460; // wąski telefon: przyciski w rzędzie tylko jako ikony
   const compact = vh < 700; // niski ekran: zagęszczamy nagłówek, żeby przyciski punktów się mieściły
   const [match, setMatch] = useState(() => storage.getMatch(matchId));
   const [stage, setStage] = useState(INITIAL_STAGE);
@@ -506,7 +506,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
         color: match.pointLog.length ? t.text : t.textMuted, borderRadius: 999, padding: "0 14px", minHeight: 40,
         fontWeight: 650, fontSize: 13, cursor: match.pointLog.length ? "pointer" : "default", fontFamily: "inherit",
         display: "flex", alignItems: "center", gap: 6, opacity: match.pointLog.length ? 1 : 0.6,
-      }} aria-label={tr("common.undo")}><Icon name="undo" size={18} />{window.innerWidth < 400 ? null : tr("common.undo")}</button>
+      }} aria-label={tr("common.undo")}><Icon name="undo" size={18} />{narrow ? null : tr("common.undo")}</button>
     </div>
   );
 
