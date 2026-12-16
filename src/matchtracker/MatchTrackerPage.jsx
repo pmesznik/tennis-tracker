@@ -6,6 +6,7 @@ import { getProfile, shouldSwapSides } from "./profile.js";
 import { TopBar, FullScreen, BigButton, Chip, TennisBall, ClockChip, ShareIcon, Icon, useViewportH } from "./ui.jsx";
 import ScoreBoard from "./scoreboard.jsx";
 import * as storage from "./storage.js";
+import { isChangeover } from "./gameFlow.js";
 import { computeScore, formatSetsString, buildSetRow, teamLabel, otherTeam, currentServerPlayerName, TEAM1, TEAM2 } from "./scoringEngine.js";
 import { shareMatch, buildLiveShareUrl } from "./shareLink.js";
 import { publishLiveScore } from "./liveSync.js";
@@ -19,8 +20,9 @@ const INITIAL_STAGE = { name: "serve1", rallyCount: 0, shotType: "forehand", atN
 
 // Migawka wyniku wysyłana do Firebase, gdy mecz jest udostępniony na żywo —
 // widz na stronie share-site widzi dokładnie te pola.
-function buildLivePayload(match, score) {
+function buildLivePayload(match, score, secondServe = false) {
   return {
+    ...(secondServe ? { s2: 1 } : {}), // po błędzie pierwszego serwisu: widz widzi „2. SERWIS”
     t1: (match.team1?.names || []).filter(Boolean),
     t2: (match.team2?.names || []).filter(Boolean),
     sets: match.endReason ? earlySetsRow(match) : buildSetRow(match.rules, score),
@@ -40,6 +42,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const { t, scoreStyle } = useThemeCtx();
   const { t: tr } = useLang();
   const vh = useViewportH();
+  const narrow = window.innerWidth < 460; // wąski telefon: przyciski w rzędzie tylko jako ikony
   const compact = vh < 700; // niski ekran: zagęszczamy nagłówek, żeby przyciski punktów się mieściły
   const [match, setMatch] = useState(() => storage.getMatch(matchId));
   const [stage, setStage] = useState(INITIAL_STAGE);
@@ -86,6 +89,8 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt)));
     }
   };
+  // Mecz (i licznik całkowitego czasu) rusza dopiero po kliknięciu play.
+  const handleStart = () => applyPause({ startedAt: Date.now() });
   const handlePause = () => applyPause({ pausedAt: Date.now() });
   const handleResume = () => applyPause({ pausedMs: pausedMs + (Date.now() - match.pausedAt), pausedAt: null });
   const score = computeScore(rules, match.pointLog, match.initialServer || TEAM1, match.startedAt);
@@ -119,7 +124,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // początku jej pierwszego gemu serwisowego (patrz handlePickOtherTeamServer
   // niżej), nie wcześniej.
   const handleSelectServer = (team, playerName) => {
-    const patch = { initialServer: team, startedAt: Date.now() };
+    const patch = { initialServer: team };
     if (match.isDoubles) {
       patch.serverOrder = { [team]: [playerName, otherPlayerInTeam(team, playerName)] };
     }
@@ -155,7 +160,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   };
 
   const liveShareButton = (
-    <button onClick={handleShareLive} title={tr("tracker.shareLiveTitle")} style={{
+    <button onClick={handleShareLive} title={tr("tracker.shareLiveTitle")} aria-label={tr("tracker.shareLiveTitle")} style={{
       background: match.liveShareEnabled ? `${t.danger}26` : t.tonal,
       border: "none",
       color: match.liveShareEnabled ? "#ff8a8a" : t.text,
@@ -163,13 +168,16 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       cursor: "pointer", fontFamily: "inherit", flexShrink: 0, whiteSpace: "nowrap",
       display: "flex", alignItems: "center", gap: 5,
     }}>
-      {match.liveShareEnabled ? <>🔴 {tr("tracker.liveButton")}</> : <><ShareIcon /> {tr("tracker.shareLiveButton")}</>}
+      {match.liveShareEnabled ? <>🔴{!narrow && <> {tr("tracker.liveButton")}</>}</> : <><ShareIcon />{!narrow && <> {tr("tracker.shareLiveButton")}</>}</>}
     </button>
   );
 
   const commitPoint = (winner, extra = {}) => {
     const point = { winner, server: score.pointServer ?? score.server, t: Date.now() - pausedMs, ...extra };
-    persist([...match.pointLog, point]);
+    const log = [...match.pointLog, point];
+    // Zmiana stron: pauza włącza się sama (czas całkowity płynie dalej).
+    const brk = isChangeover(computeScore(rules, log, match.initialServer || TEAM1, match.startedAt), true);
+    persist(log, brk ? { pausedAt: Date.now() } : {});
   };
 
   const handleUndo = () => {
@@ -376,7 +384,8 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // wzrosła względem stanu bez ostatniego punktu), przy cofnięciu — wstecz.
   const prevScore = match.pointLog.length ? computeScore(rules, match.pointLog.slice(0, -1), match.initialServer || TEAM1, match.startedAt) : null;
   const gameEnded = !!prevScore && score.completedGames > prevScore.completedGames;
-  const gameStatus = score.game && !score.game.isTiebreak
+  const changeover = isChangeover(score, match.pointLog.length > 0);
+  const gameStatus = changeover ? "changeover" : score.game && !score.game.isTiebreak
     ? (score.game.a === "Ad" || score.game.b === "Ad" ? "advantage" : score.game.deuce ? "deuce" : null)
     : null;
   const Header = (
@@ -430,7 +439,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       {(score.game?.isTiebreak || score.isMatchPoint || gameStatus) && (
         <div style={{ textAlign: "center", marginTop: 8 }}>
           {score.game?.isTiebreak && <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.05em", color: t.textMuted }}>{tr("tracker.tiebreakBadge")}</span>}
-          {gameStatus && <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", color: t.textSub }}>{tr("tracker." + gameStatus)}</span>}
+          {gameStatus && <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", color: changeover ? t.accent : t.textSub }}>{tr("tracker." + gameStatus)}</span>}
           {score.isMatchPoint && <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.05em", color: t.danger, marginLeft: 8 }}>{tr("tracker.matchPointBadge")}</span>}
         </div>
       )}
@@ -443,8 +452,15 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // time.js). `now` tyka co sekundę tylko podczas trwania meczu.
   const lastPointAt = match.pointLog.length ? match.pointLog[match.pointLog.length - 1].t : null;
   const pointStartRef = lastPointAt ?? score.currentSetStartedAt ?? match.startedAt;
+  // Główny zegar to czas całkowity (pauzy go nie zatrzymują); gdy były przerwy,
+  // obok pokazujemy czas czystej gry.
   const matchClock = match.startedAt != null && (
-    <ClockChip ms={activeNow - match.startedAt} tone={paused ? "muted" : "accent"} pulse={!paused} />
+    <>
+      <span title={tr("tracker.totalClockTitle")}><ClockChip ms={now - match.startedAt} tone="accent" pulse /></span>
+      {!narrow && (paused || pausedMs > 0) && (
+        <span title={tr("tracker.playClockTitle")}><ClockChip ms={activeNow - match.startedAt} tone="muted" small /></span>
+      )}
+    </>
   );
   // Progi jak w prawdziwym zegarze serwisowym ATP/WTA (25s na serwis) —
   // ostrzega kolorem, że wymiana/przerwa się przeciąga.
@@ -458,22 +474,21 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     : tr("tracker.stage.pointEnd");
   // Zmiana stron: po nieparzystym gemie w secie albo po zakończonym secie, gdy
   // trwa świeży gem 0:0. Wtedy chip pauzy jest podświetlony.
-  const gamesInSet = score.curSetGamesA + score.curSetGamesB - 2 * (score.setStartGames || 0);
-  const gameFresh = score.game && score.game.a === "0" && score.game.b === "0" && !score.game.isTiebreak;
-  const atBreak = !paused && !score.matchWinner && match.pointLog.length > 0 && gameFresh && (gamesInSet % 2 === 1 || gamesInSet === 0);
+  const atBreak = !paused && changeover;
+  const notStarted = match.startedAt == null;
   const PauseChip = (
-    <button onClick={paused ? handleResume : handlePause} aria-pressed={paused} style={{
-      background: paused ? t.accent : atBreak ? t.tonalStrong : t.tonal,
-      color: paused ? "#0A0A12" : t.text,
+    <button onClick={notStarted ? handleStart : paused ? handleResume : handlePause} aria-pressed={paused} aria-label={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} title={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} style={{
+      background: paused || notStarted ? t.accent : atBreak ? t.tonalStrong : t.tonal,
+      color: paused || notStarted ? "#0A0A12" : t.text,
       border: `1px solid ${paused || atBreak ? t.accent : "transparent"}`,
-      borderRadius: 999, padding: "0 14px", minHeight: 40, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
+      borderRadius: 999, padding: "0 14px", minWidth: 44, flexShrink: 0, justifyContent: "center", minHeight: 40, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
       display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap",
-    }}><Icon name={paused ? "play" : "pause"} size={18} />{paused ? tr("tracker.resume") : tr("tracker.pause")}</button>
+    }}><Icon name={paused || notStarted ? "play" : "pause"} size={20} /></button>
   );
-  const pausedStyle = paused ? { opacity: 0.4, pointerEvents: "none" } : null;
+  const pausedStyle = paused || notStarted ? { opacity: 0.4, pointerEvents: "none" } : null;
   const TopRow = (
     <div style={{ display: "flex", alignItems: "center", padding: "2px 12px 6px", gap: 6, justifyContent: "space-between" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: "1 1 0", overflow: "hidden" }}>
         {liveShareButton}
         {!isBasic && (
           <span style={{ fontSize: 12, fontWeight: 650, color: t.textSub, textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" }}>
@@ -487,12 +502,12 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
         )}
       </div>
       {PauseChip}
-      <button onClick={handleUndo} disabled={match.pointLog.length === 0 || paused} style={{
+      <button onClick={handleUndo} disabled={match.pointLog.length === 0 || paused || notStarted} style={{
         background: match.pointLog.length ? t.tonal : "transparent", border: "none",
         color: match.pointLog.length ? t.text : t.textMuted, borderRadius: 999, padding: "0 14px", minHeight: 40,
         fontWeight: 650, fontSize: 13, cursor: match.pointLog.length ? "pointer" : "default", fontFamily: "inherit",
         display: "flex", alignItems: "center", gap: 6, opacity: match.pointLog.length ? 1 : 0.6,
-      }} aria-label={tr("common.undo")}><Icon name="undo" size={18} />{window.innerWidth < 400 ? null : tr("common.undo")}</button>
+      }} aria-label={tr("common.undo")}><Icon name="undo" size={18} />{narrow ? null : tr("common.undo")}</button>
     </div>
   );
 
@@ -536,7 +551,10 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const goToRally = (serveUsed) => setStage((s) => ({ ...s, name: "rally", serveUsed, rallyCount: 0 }));
 
   const handleAce = (serveUsed) => commitPoint(pointServer, { serve: serveUsed, serveResult: "ace", endType: "ace" });
-  const handleFault1 = () => setStage((s) => ({ ...s, name: "serve2" }));
+  const handleFault1 = () => {
+    setStage((s) => ({ ...s, name: "serve2" }));
+    if (match.liveShareEnabled && match.initialServer) publishLiveScore(match.id, buildLivePayload(match, score, true));
+  };
   const handleDoubleFault = () => commitPoint(returner, { serve: "2nd", serveResult: "doubleFault", endType: "doubleFault" });
   const handleReturnWinner = (serveUsed) => commitPoint(returner, { serve: serveUsed, endType: "winner", endBy: returner });
   const handleReturnError = (serveUsed) => commitPoint(pointServer, { serve: serveUsed, endType: "unforcedError", endBy: returner });

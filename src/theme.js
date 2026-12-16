@@ -169,11 +169,17 @@ const THEME_BY_SURFACE = { Ziemna: CLAY, Twarda: HARD, Trawa: GRASS };
 // glass = półprzezroczyste tło elementów pływających nad treścią.
 const FONT_UI = "system-ui, Roboto, 'Segoe UI', sans-serif";
 const FONT_SCORE = "'Barlow Condensed', 'Roboto Condensed', Roboto, sans-serif";
+// Biały napis na jasnym tle (np. beżowa ziemna) był nieczytelny: dobieramy kolor tekstu do jasności tła.
+function onColor(hex) {
+  const n = parseInt(String(hex).replace("#", "").slice(0, 6), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? "#0A0A12" : "#fff";
+}
 function withTokens(theme) {
   return {
     ...theme,
     bigA: theme.bigA || { bg: theme.secondary, fg: "#fff" },
-    bigB: theme.bigB || { bg: theme.secondarySoft, fg: "#fff" },
+    bigB: theme.bigB || { bg: theme.secondarySoft, fg: onColor(theme.secondarySoft) },
     rLg: 28, rCard: 20, rMd: 16, rSm: 12,
     sp1: 4, sp2: 8, sp3: 12, sp4: 16, sp5: 24,
     touch: 46,

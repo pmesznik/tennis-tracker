@@ -9,13 +9,6 @@ const mk = (winners, extra = {}) => ({
 });
 
 describe("buildLiveExtras", () => {
-  it("podwójny błąd jako ostatni punkt ustawia dfn i dfs", () => {
-    const m = mk(["team2"]);
-    m.pointLog[0].endType = "doubleFault";
-    const e = buildLiveExtras(m, computeScore(rules, m.pointLog, "team1", m.startedAt), 5000);
-    expect(e.dfn).toBe(1);
-    expect(e.dfs).toBe("team1");
-  });
   it("zegary, punkty i bieżący gem", () => {
     const m = mk(["team1", "team1", "team1", "team1", "team2", "team1"]);
     const sc = computeScore(rules, m.pointLog, "team1", m.startedAt);
@@ -58,5 +51,41 @@ describe("liveStatus", () => {
   });
   it("bez napisu na początku gema", () => {
     expect(run([])).toBeNull();
+  });
+});
+
+import { isChangeover } from "../src/matchtracker/gameFlow.js";
+import { gamesLog, setSpec, rulesTb } from "./helpers.js";
+import { computeScore as cs } from "../src/matchtracker/scoringEngine.js";
+
+describe("zmiana stron", () => {
+  const co = (spec) => isChangeover(cs(rulesTb, gamesLog(spec), "team1", 0), true);
+  it("po nieparzystych gemach seta", () => {
+    expect(co(["team1"])).toBe(true);
+    expect(co(["team1", "team1"])).toBe(false);
+    expect(co(["team1", "team1", "team1"])).toBe(true);
+  });
+  it("po secie 6:3 (9 gemów) tak, po 6:2 (8 gemów) nie", () => {
+    expect(co(setSpec("team1", "team2", 6, 3))).toBe(true);
+    expect(co(setSpec("team1", "team2", 6, 2))).toBe(false);
+  });
+});
+
+import { matchTimes } from "../src/matchtracker/time.js";
+describe("matchTimes", () => {
+  it("całkowity = gra + pauzy", () => {
+    expect(matchTimes({ startedAt: 1000, endedAt: 9000, pausedMs: 3000 })).toEqual({ totalMs: 11000, playMs: 8000 });
+    expect(matchTimes({ startedAt: 1000, pausedAt: 5000, pausedMs: 1000 }, 7000)).toEqual({ totalMs: 6000, playMs: 3000 });
+  });
+});
+
+describe("podwójny błąd na żywo", () => {
+  it("df = czas ostatniego punktu, gdy był podwójnym błędem", () => {
+    const m = mk(["team1"]);
+    m.pointLog[0].endType = "doubleFault";
+    m.pausedMs = 500;
+    expect(buildLiveExtras(m, computeScore(rules, m.pointLog, "team1", 1000), 9000).df).toBe(2500);
+    delete m.pointLog[0].endType;
+    expect(buildLiveExtras(m, computeScore(rules, m.pointLog, "team1", 1000), 9000).df).toBeUndefined();
   });
 });
