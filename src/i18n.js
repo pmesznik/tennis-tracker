@@ -154,6 +154,8 @@ const dict = {
 
     "depth.basic.title": "Podstawowy",
     "depth.basic.desc": "Prosty licznik wyniku — dwa przyciski na jednym ekranie.",
+    "depth.doubleFaults.title": "Tylko podwójne błędy",
+    "depth.doubleFaults.desc": "Wynik jak w podstawowym, plus przycisk podwójnego błędu serwującego. Jedyna statystyka to licznik podwójnych błędów.",
     "depth.intermediate.title": "Średni",
     "depth.intermediate.desc": "Serwis (as/1. serwis/2. serwis/podwójny błąd) i wynik piłki (winner/wymuszony/niewymuszony błąd).",
     "depth.advanced.title": "Zaawansowany",
@@ -529,6 +531,8 @@ const dict = {
 
     "depth.basic.title": "Basic",
     "depth.basic.desc": "Simple score counter — two buttons on one screen.",
+    "depth.doubleFaults.title": "Double faults only",
+    "depth.doubleFaults.desc": "Score like Basic, plus a double fault button for the server. The only statistic is the double fault count.",
     "depth.intermediate.title": "Intermediate",
     "depth.intermediate.desc": "Serve (ace/1st/2nd/double fault) and point outcome (winner/forced/unforced error).",
     "depth.advanced.title": "Advanced",

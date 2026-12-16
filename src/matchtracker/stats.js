@@ -11,6 +11,11 @@ export function emptyStats() {
   return { aces: 0, doubleFaults: 0, winners: 0, forcedErrors: 0, unforcedErrors: 0, netPoints: 0 };
 }
 
+// Tryb „tylko podwójne błędy" pokazuje (i wysyła) wyłącznie licznik podwójnych błędów.
+export function visibleStats(depth, s) {
+  return depth === "double_faults" ? { doubleFaults: s.doubleFaults } : s;
+}
+
 export function computeStats(pointLog) {
   const stats = { team1: emptyStats(), team2: emptyStats() };
   let rallyTotal = 0, rallyCount = 0;

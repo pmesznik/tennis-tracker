@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { computeStats } from "../src/matchtracker/stats.js";
+import { computeStats, visibleStats } from "../src/matchtracker/stats.js";
 
 describe("stats", () => {
+  it("tryb podwójnych błędów pokazuje tylko licznik PB", () => {
+    const { stats } = computeStats([{ winner: "team2", server: "team1", serve: "2nd", endType: "doubleFault" }]);
+    expect(visibleStats("double_faults", stats.team1)).toEqual({ doubleFaults: 1 });
+    expect(visibleStats("basic", stats.team1)).toBe(stats.team1);
+  });
   it("liczy asy, podwójne błędy, winnery i błędy", () => {
     const log = [
       { winner: "team1", server: "team1", endType: "ace" },

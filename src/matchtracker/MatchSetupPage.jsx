@@ -16,6 +16,7 @@ import { localDateStr } from "./time.js";
 
 const DEPTHS = [
   { key: "basic", titleKey: "depth.basic.title", descKey: "depth.basic.desc" },
+  { key: "double_faults", titleKey: "depth.doubleFaults.title", descKey: "depth.doubleFaults.desc" },
   { key: "intermediate", titleKey: "depth.intermediate.title", descKey: "depth.intermediate.desc" },
   { key: "advanced", titleKey: "depth.advanced.title", descKey: "depth.advanced.desc" },
   { key: "advanced_rallies", titleKey: "depth.advancedRallies.title", descKey: "depth.advancedRallies.desc" },

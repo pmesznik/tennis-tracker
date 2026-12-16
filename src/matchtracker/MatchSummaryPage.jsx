@@ -65,6 +65,7 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
   const gameList = useMemo(() => (timeline ? buildGames(match, timeline) : []), [timeline]);
   const momentum = useMemo(() => (timeline ? computeMomentum(match, timeline) : null), [timeline]);
   const hasPointDetail = match.trackingDepth !== "basic" && match.pointLog.length > 0;
+  const statRows = match.trackingDepth === "double_faults" ? STAT_ROWS.filter(([k]) => k === "doubleFaults") : STAT_ROWS;
   const { stats, avgRally } = hasPointDetail ? computeStats(match.pointLog) : { stats: null, avgRally: null };
   const bp = hasPointDetail ? computeBreakPoints(match.rules, match.pointLog, match.initialServer || TEAM1) : null;
   const ptsA = match.pointLog.filter((p) => p.winner === TEAM1).length;
@@ -81,7 +82,7 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
   const handleShareImage = () => {
     const rows = [{ label: tr("summary.pointsShare"), a: ptsA, b: ptsB }];
     if (bp) rows.push({ label: tr("summary.bpConverted"), a: bp.team1.opp ? bp.team1.conv / bp.team1.opp : 0, b: bp.team2.opp ? bp.team2.conv / bp.team2.opp : 0, aText: `${bp.team1.conv}/${bp.team1.opp}`, bText: `${bp.team2.conv}/${bp.team2.opp}` });
-    for (const [key, labelKey] of STAT_ROWS) rows.push({ label: tr(labelKey), a: stats.team1[key], b: stats.team2[key], higherIsBetter: key !== "doubleFaults" && key !== "unforcedErrors" });
+    for (const [key, labelKey] of statRows) rows.push({ label: tr(labelKey), a: stats.team1[key], b: stats.team2[key], higherIsBetter: key !== "doubleFaults" && key !== "unforcedErrors" });
     const png = renderStatsPng({ title: tr("summary.title"), nameA: name1, nameB: name2, scoreA: score ? score.setsWonA : 0, scoreB: score ? score.setsWonB : 0, subtitle: setsRow.join("  "), rows }, t);
     shareStatsPng(png, "tennis-tracker-mecz.png", `${name1} – ${name2}: ${setsRow.join(" ")}`);
   };
@@ -107,7 +108,7 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
     }
     if (hasPointDetail && stats) {
       if (bp) rows.push({ label: tr("summary.bpConverted"), a: `${bp.team1.conv}/${bp.team1.opp}`, b: `${bp.team2.conv}/${bp.team2.opp}` });
-      for (const [key, labelKey] of STAT_ROWS) rows.push({ label: tr(labelKey), a: stats.team1[key], b: stats.team2[key] });
+      for (const [key, labelKey] of statRows) rows.push({ label: tr(labelKey), a: stats.team1[key], b: stats.team2[key] });
     }
     if (momentum) {
       rows.push({ label: tr("summary.pointStreak"), a: momentum.pointStreak.a, b: momentum.pointStreak.b });
@@ -246,7 +247,7 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
               <StatRow label={tr("summary.bpConverted")} a={bp.team1.opp ? bp.team1.conv / bp.team1.opp : 0} b={bp.team2.opp ? bp.team2.conv / bp.team2.opp : 0}
                 aText={`${bp.team1.conv}/${bp.team1.opp}`} bText={`${bp.team2.conv}/${bp.team2.opp}`} />
             )}
-            {STAT_ROWS.map(([key, labelKey]) => (
+            {statRows.map(([key, labelKey]) => (
               <StatRow key={key} label={tr(labelKey)} a={stats.team1[key]} b={stats.team2[key]} higherIsBetter={key !== "doubleFaults" && key !== "unforcedErrors"} />
             ))}
             {avgRally != null && (

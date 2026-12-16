@@ -8,7 +8,7 @@
 // zapisywane poza samym urządzeniem nadawcy.
 // ─────────────────────────────────────────────────────────────────────────────
 import { computeScore } from "./scoringEngine.js";
-import { computeStats, computeBreakPoints, flowSeries } from "./stats.js";
+import { computeStats, computeBreakPoints, flowSeries, visibleStats } from "./stats.js";
 import { longestPoint, averagePointDurationMs, matchTimes } from "./time.js";
 import { getStoredPalette } from "../theme.js";
 
@@ -75,8 +75,8 @@ export function buildProShareUrl(match, setsRow) {
     sd: score ? score.sets.map((s) => s.durationMs) : null,
     apm: hasTiming ? averagePointDurationMs(match.pointLog, match.startedAt) : null,
     lpm: longest ? longest.durationMs : null,
-    st1: stats.team1,
-    st2: stats.team2,
+    st1: visibleStats(match.trackingDepth, stats.team1),
+    st2: visibleStats(match.trackingDepth, stats.team2),
     bp1: [bp.team1.conv, bp.team1.opp],
     bp2: [bp.team2.conv, bp.team2.opp],
     pts: [match.pointLog.filter((p) => p.winner === "team1").length, match.pointLog.filter((p) => p.winner === "team2").length],
