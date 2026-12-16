@@ -48,3 +48,12 @@ export function localDateStr(d = new Date()) {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+// Dwa czasy meczu: całkowity (z przerwami) i samej gry (bez pauz). Znaczniki
+// endedAt/pointLog są w czasie "bez przerw", więc do całkowitego dodajemy pausedMs.
+export function matchTimes(match, now = Date.now()) {
+  if (match.startedAt == null) return { totalMs: null, playMs: null };
+  const pausedMs = match.pausedMs || 0;
+  if (match.endedAt != null) return { totalMs: match.endedAt + pausedMs - match.startedAt, playMs: match.endedAt - match.startedAt };
+  return { totalMs: now - match.startedAt, playMs: (match.pausedAt ?? now) - pausedMs - match.startedAt };
+}

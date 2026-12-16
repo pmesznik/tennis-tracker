@@ -4,6 +4,7 @@
 import { computeStats, computeBreakPoints, flowSeries } from "./stats.js";
 import { buildTimeline } from "./timeline.js";
 import { TEAM1, TEAM2, computeScore } from "./scoringEngine.js";
+import { isChangeover } from "./gameFlow.js";
 
 /**
  * @param {object} match zapis meczu
@@ -19,10 +20,14 @@ export function buildLiveExtras(match, score, nowMs = Date.now()) {
   const ex = { v: 2, ts: nowMs };
   if (match.startedAt != null && !finished) {
     ex.ms = Math.max(0, activeNow - match.startedAt);
+    ex.tm = Math.max(0, nowMs - match.startedAt); // całkowity czas: pauzy go nie zatrzymują
     const last = log.length ? log[log.length - 1].t : null;
     const start = last ?? score?.currentSetStartedAt ?? match.startedAt;
     ex.ps = start != null ? Math.max(0, activeNow - start) : null;
   }
+  const lastPt = log[log.length - 1];
+  // Podwójny błąd tuż przed publikacją: widz pokazuje napis przez chwilę (czas zdarzenia w zegarze ściennym).
+  if (lastPt?.endType === "doubleFault" && lastPt.t != null) ex.df = lastPt.t + pausedMs;
   ex.pts = [log.filter((p) => p.winner === TEAM1).length, log.filter((p) => p.winner !== TEAM1).length];
   if (log.length > 1) ex.fl = flowSeries(log, 80);
   try {
@@ -68,12 +73,11 @@ export function liveStatus(match, score) {
       if (returner.completedGames > score.completedGames) return { k: "breakpoint" };
     }
   } catch { /* bez napisu break/set point */ }
+  if (isChangeover(score, log.length > 0)) return { k: "changeover" };
   if (score.game?.isTiebreak) return { k: "tiebreak" };
   if (score.game?.a === "Ad") return { k: "advantage", w: TEAM1 };
   if (score.game?.b === "Ad") return { k: "advantage", w: TEAM2 };
   if (score.game?.deuce) return { k: "deuce" };
-  const gamesInSet = score.curSetGamesA + score.curSetGamesB - 2 * (score.setStartGames || 0);
-  const fresh = score.game && score.game.a === "0" && score.game.b === "0" && !score.game.isTiebreak;
-  if (log.length > 0 && fresh && (gamesInSet % 2 === 1 || gamesInSet === 0)) return { k: "changeover" };
+  if (isChangeover(score, log.length > 0)) return { k: "changeover" };
   return null;
 }

@@ -38,3 +38,20 @@ export function buildGames(match, timeline) {
   }
   return out;
 }
+
+// Zmiana stron (ITF, zasada 27): po 1., 3., 5. … gemie każdego seta, po
+// zakończonym secie z nieparzystą liczbą gemów oraz w tie-breaku co 6 punktów.
+// Prawdziwe tylko tuż po zakończeniu takiego gema/punktu, przed następnym punktem.
+export function isChangeover(score, hasPoints) {
+  const g = score?.game;
+  if (!hasPoints || !g || score.matchWinner) return false;
+  if (g.isTiebreak) {
+    const n = Number(g.a) + Number(g.b);
+    return n > 0 && n % 6 === 0;
+  }
+  if (g.a !== "0" || g.b !== "0") return false;
+  const gamesInSet = score.curSetGamesA + score.curSetGamesB - 2 * (score.setStartGames || 0);
+  if (gamesInSet > 0) return gamesInSet % 2 === 1;
+  const last = score.sets[score.sets.length - 1];
+  return !!last && (last.a + last.b) % 2 === 1;
+}
