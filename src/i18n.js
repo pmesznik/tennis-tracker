@@ -190,7 +190,7 @@ const dict = {
     "tracker.whoServesSet": "Set {n}: kto z drużyny {team} serwuje jako pierwszy/a?",
     "tracker.serves": "serwuje",
     "tracker.stage.serve1": "1. Serwis",
-    "tracker.stage.serve2": "2. Serwis",
+    "tracker.stage.serve2": "Błąd serwisu",
     "tracker.stage.rally": "Wymiana",
     "tracker.stage.pointEnd": "Wynik piłki",
     "tracker.shareLiveTitle": "Udostępnij na żywo",
