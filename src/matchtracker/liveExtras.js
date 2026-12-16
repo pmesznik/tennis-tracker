@@ -1,7 +1,7 @@
 // Tennis Tracker — dodatkowe dane meczu na żywo dla widoku obserwatora (v2):
 // zegary (czas meczu i punktu w momencie publikacji), punkty, przebieg meczu,
 // punkty bieżącego gema oraz statystyki. Czysta funkcja nad zapisem meczu.
-import { computeStats, computeBreakPoints, flowSeries } from "./stats.js";
+import { computeStats, computeBreakPoints, flowSeries, visibleStats } from "./stats.js";
 import { buildTimeline } from "./timeline.js";
 import { TEAM1, TEAM2, computeScore } from "./scoringEngine.js";
 
@@ -42,7 +42,7 @@ export function buildLiveExtras(match, score, nowMs = Date.now()) {
   if (st) { ex.ss = st.k; if (st.w) ex.sw = st.w; }
   if (match.trackingDepth !== "basic" && log.length) {
     const { stats } = computeStats(log);
-    ex.st1 = stats.team1; ex.st2 = stats.team2;
+    ex.st1 = visibleStats(match.trackingDepth, stats.team1); ex.st2 = visibleStats(match.trackingDepth, stats.team2);
     try {
       const bp = computeBreakPoints(match.rules, log, match.initialServer || TEAM1);
       ex.bp1 = [bp.team1.conv, bp.team1.opp]; ex.bp2 = [bp.team2.conv, bp.team2.opp];

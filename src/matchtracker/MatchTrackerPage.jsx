@@ -451,7 +451,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const pointElapsedMs = pointStartRef != null ? activeNow - pointStartRef : null;
   const pointClockTone = pointElapsedMs == null || paused ? "muted" : pointElapsedMs >= 25000 ? "danger" : pointElapsedMs >= 15000 ? "warning" : "muted";
 
-  const isBasic = match.trackingDepth === "basic";
+  const isBasic = match.trackingDepth === "basic" || match.trackingDepth === "double_faults"; // bez etapów serwisu
   const stageLabel = stage.name === "serve1" ? tr("tracker.stage.serve1")
     : stage.name === "serve2" ? tr("tracker.stage.serve2")
     : stage.name === "rally" ? tr("tracker.stage.rally")
@@ -500,18 +500,28 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // Mecze lecą szybko — wszystkie przyciski muszą się mieścić bez przewijania,
   // więc dzielą dostępną wysokość między siebie (flex), zamiast mieć sztywne
   // rozmiary.
-  if (match.trackingDepth === "basic") {
+  if (match.trackingDepth === "basic" || match.trackingDepth === "double_faults") {
+    const dfOnly = match.trackingDepth === "double_faults";
+    const srvTeam = score.pointServer ?? score.server;
+    const srvName = servingPlayer || (srvTeam === TEAM1 ? name1 : name2);
     return (
       <FullScreen>
         <TopBar title={`${name1} vs. ${name2}`} onBack={onBack} right={<>{matchClock}{namesButton}</>} />
         {Header}
         {TopRow}
-        <div style={{ flex: 1, minHeight: 0, padding: "8px 16px calc(16px + var(--sab))", display: "flex", flexDirection: "row", gap: 12, ...pausedStyle }}>
-          {(swapSides ? [TEAM2, TEAM1] : [TEAM1, TEAM2]).map((tm) => (
-            <BigButton key={tm} label={tr("tracker.pointFor", { name: tm === TEAM1 ? name1 : name2 })}
-              color={tm === TEAM1 ? t.bigA.bg : t.bigB.bg} textColor={tm === TEAM1 ? t.bigA.fg : t.bigB.fg}
-              onClick={() => commitPoint(tm)} style={{ flex: 1, minHeight: 0, height: "100%" }} />
-          ))}
+        <div style={{ flex: 1, minHeight: 0, padding: "8px 16px calc(16px + var(--sab))", display: "flex", flexDirection: "column", gap: 12, ...pausedStyle }}>
+          <div style={{ flex: dfOnly ? 3 : 1, minHeight: 0, display: "flex", flexDirection: "row", gap: 12 }}>
+            {(swapSides ? [TEAM2, TEAM1] : [TEAM1, TEAM2]).map((tm) => (
+              <BigButton key={tm} label={tr("tracker.pointFor", { name: tm === TEAM1 ? name1 : name2 })}
+                color={tm === TEAM1 ? t.bigA.bg : t.bigB.bg} textColor={tm === TEAM1 ? t.bigA.fg : t.bigB.fg}
+                onClick={() => commitPoint(tm)} style={{ flex: 1, minHeight: 0, height: "100%" }} />
+            ))}
+          </div>
+          {dfOnly && (
+            <BigButton label={tr("tracker.doubleFault")} sub={srvName} color={t.danger}
+              onClick={() => commitPoint(otherTeam(srvTeam), { serve: "2nd", serveResult: "doubleFault", endType: "doubleFault" })}
+              style={{ flex: 1.2, minHeight: 0 }} />
+          )}
         </div>
         {namesModal}{finalSetModal}
       </FullScreen>

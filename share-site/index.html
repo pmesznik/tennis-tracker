@@ -466,7 +466,7 @@
     const rows =
       (Array.isArray(data.pts) ? statRow2("Wygrane punkty", data.pts[0], data.pts[1]) : "") +
       (data.bp1 && data.bp2 && (data.bp1[1] || data.bp2[1]) ? statRow2("Break pointy wykorzystane", ratio(data.bp1), ratio(data.bp2), data.bp1[0] + "/" + data.bp1[1], data.bp2[0] + "/" + data.bp2[1]) : "") +
-      (hasStats ? STAT_LABELS.map(([key, label]) => statRow2(label, data.st1[key] ?? 0, data.st2[key] ?? 0)).join("") : "");
+      (hasStats ? STAT_LABELS.filter(([key]) => key in data.st1).map(([key, label]) => statRow2(label, data.st1[key] ?? 0, data.st2[key] ?? 0)).join("") : "");
 
     const flow = flowSvg2(data.fl);
     const gameBox = '<div class="box b-game"><h3>Punkty w gemie</h3>' + gameSvg(data.gp, data.tb, t1, t2) + '<div class="hint">Wygrany punkt przenosi linię na stronę zawodnika. Płaski odcinek to seria punktów.</div></div>';
@@ -608,7 +608,7 @@
         '<div class="stat-head"><span>' + esc(t1) + "</span><span>" + esc(t2) + "</span></div>" +
         (Array.isArray(data.pts) ? barRow("Wygrane punkty", data.pts[0], data.pts[1]) : "") +
         (data.bp1 && data.bp2 ? barRow("Break pointy wykorzystane", ratio(data.bp1), ratio(data.bp2), data.bp1[0] + "/" + data.bp1[1], data.bp2[0] + "/" + data.bp2[1]) : "") +
-        STAT_LABELS.map(([key, label]) => barRow(label, data.st1[key] ?? 0, data.st2[key] ?? 0)).join("") +
+        STAT_LABELS.filter(([key]) => key in data.st1).map(([key, label]) => barRow(label, data.st1[key] ?? 0, data.st2[key] ?? 0)).join("") +
         (data.ar != null ? '<div class="time-row"><span>Średnia długość wymiany</span><strong>' + esc(data.ar) + " uderzeń</strong></div>" : "") +
         "</div>";
     }
