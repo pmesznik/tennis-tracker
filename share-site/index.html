@@ -438,7 +438,7 @@
     if (data.paused && data.ss !== "changeover") return ["paused", "PRZERWA"];
     const k = data.ss;
     // 2. serwis ustępuje piłkom (meczowa, setowa, break point) i zmianie stron
-    if (data.s2 && !data.matchWinner && !["matchpoint", "setpoint", "breakpoint", "changeover"].includes(k)) return ["serve2", "2. SERWIS"];
+    if (data.s2 && !data.matchWinner && !["matchpoint", "setpoint", "breakpoint", "changeover"].includes(k)) return ["serve2", "BŁĄD SERWISU"];
     if (!k) return ["", ""];
     if (k === "advantage") {
       const nm = String(data.sw === "team2" ? t2 : t1).split(" ")[0];
