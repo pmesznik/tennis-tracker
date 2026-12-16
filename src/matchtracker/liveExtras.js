@@ -25,6 +25,9 @@ export function buildLiveExtras(match, score, nowMs = Date.now()) {
     const start = last ?? score?.currentSetStartedAt ?? match.startedAt;
     ex.ps = start != null ? Math.max(0, activeNow - start) : null;
   }
+  const lastPt = log[log.length - 1];
+  // Podwójny błąd tuż przed publikacją: widz pokazuje napis przez chwilę (czas zdarzenia w zegarze ściennym).
+  if (lastPt?.endType === "doubleFault" && lastPt.t != null) ex.df = lastPt.t + pausedMs;
   ex.pts = [log.filter((p) => p.winner === TEAM1).length, log.filter((p) => p.winner !== TEAM1).length];
   if (log.length > 1) ex.fl = flowSeries(log, 80);
   try {

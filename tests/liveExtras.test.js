@@ -78,3 +78,14 @@ describe("matchTimes", () => {
     expect(matchTimes({ startedAt: 1000, pausedAt: 5000, pausedMs: 1000 }, 7000)).toEqual({ totalMs: 6000, playMs: 3000 });
   });
 });
+
+describe("podwójny błąd na żywo", () => {
+  it("df = czas ostatniego punktu, gdy był podwójnym błędem", () => {
+    const m = mk(["team1"]);
+    m.pointLog[0].endType = "doubleFault";
+    m.pausedMs = 500;
+    expect(buildLiveExtras(m, computeScore(rules, m.pointLog, "team1", 1000), 9000).df).toBe(2500);
+    delete m.pointLog[0].endType;
+    expect(buildLiveExtras(m, computeScore(rules, m.pointLog, "team1", 1000), 9000).df).toBeUndefined();
+  });
+});
