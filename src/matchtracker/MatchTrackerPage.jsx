@@ -41,6 +41,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const { t, scoreStyle } = useThemeCtx();
   const { t: tr } = useLang();
   const vh = useViewportH();
+  const narrow = window.innerWidth < 400; // wąski telefon: przyciski w rzędzie tylko jako ikony
   const compact = vh < 700; // niski ekran: zagęszczamy nagłówek, żeby przyciski punktów się mieściły
   const [match, setMatch] = useState(() => storage.getMatch(matchId));
   const [stage, setStage] = useState(INITIAL_STAGE);
@@ -158,7 +159,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   };
 
   const liveShareButton = (
-    <button onClick={handleShareLive} title={tr("tracker.shareLiveTitle")} style={{
+    <button onClick={handleShareLive} title={tr("tracker.shareLiveTitle")} aria-label={tr("tracker.shareLiveTitle")} style={{
       background: match.liveShareEnabled ? `${t.danger}26` : t.tonal,
       border: "none",
       color: match.liveShareEnabled ? "#ff8a8a" : t.text,
@@ -166,7 +167,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       cursor: "pointer", fontFamily: "inherit", flexShrink: 0, whiteSpace: "nowrap",
       display: "flex", alignItems: "center", gap: 5,
     }}>
-      {match.liveShareEnabled ? <>🔴 {tr("tracker.liveButton")}</> : <><ShareIcon /> {tr("tracker.shareLiveButton")}</>}
+      {match.liveShareEnabled ? <>🔴{!narrow && <> {tr("tracker.liveButton")}</>}</> : <><ShareIcon />{!narrow && <> {tr("tracker.shareLiveButton")}</>}</>}
     </button>
   );
 
@@ -479,14 +480,14 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       background: paused || notStarted ? t.accent : atBreak ? t.tonalStrong : t.tonal,
       color: paused || notStarted ? "#0A0A12" : t.text,
       border: `1px solid ${paused || atBreak ? t.accent : "transparent"}`,
-      borderRadius: 999, padding: "0 14px", minWidth: 44, justifyContent: "center", minHeight: 40, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
+      borderRadius: 999, padding: "0 14px", minWidth: 44, flexShrink: 0, justifyContent: "center", minHeight: 40, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
       display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap",
     }}><Icon name={paused || notStarted ? "play" : "pause"} size={20} /></button>
   );
   const pausedStyle = paused || notStarted ? { opacity: 0.4, pointerEvents: "none" } : null;
   const TopRow = (
     <div style={{ display: "flex", alignItems: "center", padding: "2px 12px 6px", gap: 6, justifyContent: "space-between" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: "1 1 0", overflow: "hidden" }}>
         {liveShareButton}
         {!isBasic && (
           <span style={{ fontSize: 12, fontWeight: 650, color: t.textSub, textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" }}>
