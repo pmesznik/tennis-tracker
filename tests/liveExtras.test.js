@@ -53,3 +53,20 @@ describe("liveStatus", () => {
     expect(run([])).toBeNull();
   });
 });
+
+import { isChangeover } from "../src/matchtracker/gameFlow.js";
+import { gamesLog, setSpec, rulesTb } from "./helpers.js";
+import { computeScore as cs } from "../src/matchtracker/scoringEngine.js";
+
+describe("zmiana stron", () => {
+  const co = (spec) => isChangeover(cs(rulesTb, gamesLog(spec), "team1", 0), true);
+  it("po nieparzystych gemach seta", () => {
+    expect(co(["team1"])).toBe(true);
+    expect(co(["team1", "team1"])).toBe(false);
+    expect(co(["team1", "team1", "team1"])).toBe(true);
+  });
+  it("po secie 6:3 (9 gemów) tak, po 6:2 (8 gemów) nie", () => {
+    expect(co(setSpec("team1", "team2", 6, 3))).toBe(true);
+    expect(co(setSpec("team1", "team2", 6, 2))).toBe(false);
+  });
+});

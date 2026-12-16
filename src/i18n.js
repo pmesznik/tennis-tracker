@@ -50,6 +50,8 @@ const dict = {
     "pdf.footer": "Wygenerowano w Tennis Tracker",
     "pdf.pageOf": "Strona {n} z {m}",
     "tracker.pause": "Pauza",
+    "tracker.totalClockTitle": "Całkowity czas meczu (przerwy go nie zatrzymują)",
+    "tracker.playClockTitle": "Czas gry bez przerw",
     "tracker.resume": "Wznów",
     "summary.momentsTitle": "Serie i momenty",
     "summary.pointStreak": "Najdłuższa seria punktów",
@@ -379,6 +381,7 @@ const dict = {
     "scoreStyle.segment": "Wyświetlacz segmentowy",
     "scoreStyle.matryca": "Matryca LED",
     "tracker.deuce": "RÓWNOWAGA",
+    "tracker.changeover": "ZMIANA STRON",
     "tracker.advantage": "PRZEWAGA",
   },
   en: {
@@ -419,6 +422,8 @@ const dict = {
     "pdf.footer": "Generated in Tennis Tracker",
     "pdf.pageOf": "Page {n} of {m}",
     "tracker.pause": "Pause",
+    "tracker.totalClockTitle": "Total match time (breaks do not stop it)",
+    "tracker.playClockTitle": "Playing time without breaks",
     "tracker.resume": "Resume",
     "summary.momentsTitle": "Streaks and key moments",
     "summary.pointStreak": "Longest point streak",
@@ -748,6 +753,7 @@ const dict = {
     "scoreStyle.segment": "Seven-segment display",
     "scoreStyle.matryca": "LED matrix",
     "tracker.deuce": "DEUCE",
+    "tracker.changeover": "CHANGE OF ENDS",
     "tracker.advantage": "ADVANTAGE",
   },
 };
