@@ -610,7 +610,8 @@
       }
       timeHtml =
         '<div class="pro-section"><div class="section-title">Czas meczu</div>' +
-        '<div class="time-row"><span>⏱ Czas meczu</span><strong>' + formatDur(data.md) + "</strong></div>" +
+        (data.mt != null ? '<div class="time-row"><span>⏱ Czas całkowity</span><strong>' + formatDur(data.mt) + "</strong></div>" : "") +
+        '<div class="time-row"><span>' + (data.mt != null ? "Czas gry (bez przerw)" : "⏱ Czas meczu") + "</span><strong>" + formatDur(data.md) + "</strong></div>" +
         setTimes +
         (data.apm != null ? '<div class="time-row"><span>Średnia długość punktu</span><strong>' + formatDur(data.apm) + "</strong></div>" : "") +
         (data.lpm != null ? '<div class="time-row"><span>Najdłuższy punkt</span><strong>' + formatDur(data.lpm) + "</strong></div>" : "") +

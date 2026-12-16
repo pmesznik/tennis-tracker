@@ -70,3 +70,11 @@ describe("zmiana stron", () => {
     expect(co(setSpec("team1", "team2", 6, 2))).toBe(false);
   });
 });
+
+import { matchTimes } from "../src/matchtracker/time.js";
+describe("matchTimes", () => {
+  it("całkowity = gra + pauzy", () => {
+    expect(matchTimes({ startedAt: 1000, endedAt: 9000, pausedMs: 3000 })).toEqual({ totalMs: 11000, playMs: 8000 });
+    expect(matchTimes({ startedAt: 1000, pausedAt: 5000, pausedMs: 1000 }, 7000)).toEqual({ totalMs: 6000, playMs: 3000 });
+  });
+});

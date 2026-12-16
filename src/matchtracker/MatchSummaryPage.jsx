@@ -8,7 +8,7 @@ import { computeScore, formatSetsString, buildSetRow, teamLabel, TEAM1, TEAM2 } 
 import { shareMatch, buildShareUrl, buildProShareUrl } from "./shareLink.js";
 import { clearLiveScore } from "./liveSync.js";
 import { removeMatchFromTie } from "./teamTies.js";
-import { formatDuration, longestPoint, averagePointDurationMs } from "./time.js";
+import { formatDuration, longestPoint, averagePointDurationMs, matchTimes } from "./time.js";
 import { computeStats, computeBreakPoints, flowSeries } from "./stats.js";
 import { StatRow, Donut, FlowChart, PointsChart, GamesStrip, SetPointsBars, GameFlow, sideColors } from "./charts.jsx";
 import { buildTimeline } from "./timeline.js";
@@ -74,7 +74,7 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
   // Brak czasu dla ręcznie wpisanych wyników (finalSetsOverride) — nie ma tam
   // żadnych znaczników czasu do policzenia.
   const hasTiming = !match.finalSetsOverride && match.startedAt != null;
-  const totalDurationMs = hasTiming ? (match.endedAt ?? Date.now()) - match.startedAt : null;
+  const { totalMs: totalDurationMs, playMs: playDurationMs } = hasTiming ? matchTimes(match) : {};
   const longest = hasTiming ? longestPoint(match.pointLog, match.startedAt) : null;
   const avgPointMs = hasTiming ? averagePointDurationMs(match.pointLog, match.startedAt) : null;
 
@@ -194,8 +194,12 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
               {tr("summary.matchDuration")}
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", fontSize: 15 }}>
-              <span>{tr("summary.matchDuration")}</span>
+              <span>{tr("summary.totalDuration")}</span>
               <strong style={{ fontVariantNumeric: "tabular-nums" }}>{formatDuration(totalDurationMs)}</strong>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", fontSize: 15, borderTop: `1px solid ${t.border}` }}>
+              <span>{tr("summary.playDuration")}</span>
+              <strong style={{ fontVariantNumeric: "tabular-nums" }}>{formatDuration(playDurationMs)}</strong>
             </div>
             {score && score.sets.length > 0 && (
               <div style={{ padding: "2px 14px 12px", borderTop: `1px solid ${t.border}` }}>

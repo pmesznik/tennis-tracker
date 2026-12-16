@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { computeScore } from "./scoringEngine.js";
 import { computeStats, computeBreakPoints, flowSeries } from "./stats.js";
-import { longestPoint, averagePointDurationMs } from "./time.js";
+import { longestPoint, averagePointDurationMs, matchTimes } from "./time.js";
 import { getStoredPalette } from "../theme.js";
 
 export const SHARE_BASE_URL = "https://pmesznik.github.io/tennis-tracker";
@@ -70,7 +70,8 @@ export function buildProShareUrl(match, setsRow) {
     d: match.date || null,
     w: deriveWinner(match),
     pal: getStoredPalette() || "classic",
-    md: hasTiming ? (match.endedAt ?? Date.now()) - match.startedAt : null,
+    md: hasTiming ? matchTimes(match).playMs : null, // czas gry (bez pauz)
+    mt: hasTiming ? matchTimes(match).totalMs : null, // czas całkowity
     sd: score ? score.sets.map((s) => s.durationMs) : null,
     apm: hasTiming ? averagePointDurationMs(match.pointLog, match.startedAt) : null,
     lpm: longest ? longest.durationMs : null,
