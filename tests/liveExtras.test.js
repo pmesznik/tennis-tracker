@@ -9,6 +9,12 @@ const mk = (winners, extra = {}) => ({
 });
 
 describe("buildLiveExtras", () => {
+  it("po zakończeniu meczu podaje całkowity czas (dur) z pauzami", () => {
+    const m = mk(["team1"], { resultWinner: "team1", endedAt: 61000, pausedMs: 5000 });
+    const e = buildLiveExtras(m, computeScore(rules, m.pointLog, "team1", m.startedAt), 99999);
+    expect(e.dur).toBe(65000);
+    expect(e.tm).toBeUndefined();
+  });
   it("zegary, punkty i bieżący gem", () => {
     const m = mk(["team1", "team1", "team1", "team1", "team2", "team1"]);
     const sc = computeScore(rules, m.pointLog, "team1", m.startedAt);
