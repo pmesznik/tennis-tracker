@@ -113,4 +113,14 @@ describe("komentator", () => {
     expect(pickVoice(v("Microsoft David", "Female Zed"), "en").name).toBe("Female Zed");
     expect(pickVoice([{ name: "Zofia", lang: "pl-PL" }], "en")).toBeNull();
   });
+
+  it("początek meczu: kto serwuje (po wyborze serwującego, przed pierwszym punktem)", () => {
+    const pre = at({ server: null });
+    expect(commentaryFor(pre, at({ server: "team2" }))).toBe("Mecz rozpoczyna Alicja.");
+    expect(cf(pre, at({ server: "team1" }), newState(() => 0), "en")).toBe("Iga serves first.");
+    expect(commentaryFor(pre, at({ server: "team1", t1: ["Ola K", "Ewa M"] }))).toBe("Mecz rozpoczynają Ola i Ewa.");
+    expect(commentaryFor(pre, at({ server: "team1", t1: ["Alicja K"], t2: ["Alicja N"] }))).toBe("Mecz rozpoczyna Alicja K.");
+    expect(commentaryFor(at({ server: "team1" }), at({ server: "team1" }))).toBeNull(); // bez zmiany serwującego cisza
+    expect(commentaryFor(at({ server: "team1", pts: [1, 0] }), at({ server: "team2", pts: [1, 0] }))).toBeNull(); // zmiana serwisu w trakcie meczu to nie start
+  });
 });
