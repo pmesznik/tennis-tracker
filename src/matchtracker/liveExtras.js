@@ -5,6 +5,7 @@ import { computeStats, computeBreakPoints, flowSeries, visibleStats } from "./st
 import { buildTimeline } from "./timeline.js";
 import { TEAM1, TEAM2, computeScore } from "./scoringEngine.js";
 import { isChangeover } from "./gameFlow.js";
+import { matchTimes } from "./time.js";
 
 /**
  * @param {object} match zapis meczu
@@ -25,6 +26,7 @@ export function buildLiveExtras(match, score, nowMs = Date.now()) {
     const start = last ?? score?.currentSetStartedAt ?? match.startedAt;
     ex.ps = start != null ? Math.max(0, activeNow - start) : null;
   }
+  if (finished) { const { totalMs } = matchTimes(match, nowMs); if (totalMs != null) ex.dur = totalMs; } // czas meczu dla komentatora
   const lastPt = log[log.length - 1];
   // Podwójny błąd tuż przed publikacją: widz pokazuje napis przez chwilę (czas zdarzenia w zegarze ściennym).
   if (lastPt?.endType === "doubleFault" && lastPt.t != null) ex.df = lastPt.t + pausedMs;

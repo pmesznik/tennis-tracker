@@ -12,11 +12,43 @@ export function speakNames(t1, t2) {
   return [s[0] || "Gracz 1", s[1] || "Gracz 2"];
 }
 
+const NUM = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć", "dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście", "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"];
+const TENS = ["", "", "dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt"];
+const num = (n, fem) => {
+  if (fem && n === 2) return "dwie";
+  if (n < 20) return NUM[n];
+  return TENS[Math.floor(n / 10)] + (n % 10 ? " " + num(n % 10, fem) : "");
+};
+const ORD = ["", "Pierwszy", "Drugi", "Trzeci", "Czwarty", "Piąty"];
+// 2-4 (ale nie 12-14) -> mianownik mnogi, reszta -> dopełniacz mnogi
+const few = (n) => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+
+/** "godzinę i dwadzieścia minut", "dwie godziny", "pięćdziesiąt trzy minuty", "krócej niż minutę". */
+export function spokenDuration(ms) {
+  const total = Math.round(ms / 60000), h = Math.floor(total / 60), m = total % 60;
+  const hp = h === 0 ? "" : h === 1 ? "godzinę" : h < 12 ? num(h, true) + (few(h) ? " godziny" : " godzin") : h + " godzin";
+  const mp = m === 0 ? "" : m === 1 ? "minutę" : num(m, true) + (few(m) ? " minuty" : " minut");
+  return hp && mp ? hp + " i " + mp : hp || mp || "krócej niż minutę";
+}
+
 const gamesTotal = (sets) => (sets || []).reduce((n, x) => {
   const m = /^(\d+)-(\d+)/.exec(String(x));
   return m ? n + Number(m[1]) + Number(m[2]) : n;
 }, 0);
 const pts = (d) => (Array.isArray(d?.pts) ? d.pts[0] + d.pts[1] : null);
+
+// Podsumowanie na koniec: zwycięzca (forma bezrodzajowa, bo płci z imienia nie zgadujemy), gemy w setach
+// z perspektywy zwycięzcy i czas meczu (dur przychodzi w ostatniej migawce).
+function finalSummary(cur, n1, n2) {
+  const w1 = cur.matchWinner === "team1", name = w1 ? n1 : n2;
+  const out = ["Gem, set i mecz!", "Mecz " + (/ i /.test(name) ? "wygrywają " : "wygrywa ") + name + "."];
+  (cur.sets || []).forEach((x, i) => {
+    const m = /^(\d+)-(\d+)/.exec(String(x));
+    if (m && ORD[i + 1] && +m[1] + +m[2] > 0) { const [a, b] = w1 ? [m[1], m[2]] : [m[2], m[1]]; out.push(ORD[i + 1] + " set: " + (NUM[a] ?? a) + " " + (NUM[b] ?? b) + "."); }
+  });
+  if (cur.dur != null) out.push("Mecz trwał " + spokenDuration(cur.dur) + ".");
+  return out;
+}
 
 /** Tekst do przeczytania po nowym punkcie albo null (pierwsza migawka, brak nowego punktu, nieznany zwycięzca). */
 export function commentaryFor(prev, cur) {
@@ -29,7 +61,7 @@ export function commentaryFor(prev, cur) {
   const [winner, loser] = d1 > 0 ? [n1, n2] : [n2, n1];
   const out = [];
   if (cur.df != null && cur.df !== prev.df) out.push("Podwójny błąd: " + (prev.server === "team2" ? n2 : n1) + ".");
-  if (cur.matchWinner) return [...out, "Gem, set i mecz! Wygrywa " + (cur.matchWinner === "team1" ? n1 : n2) + "!"].join(" ");
+  if (cur.matchWinner) return [...out, ...finalSummary(cur, n1, n2)].join(" ");
   const gemEnded = gamesTotal(cur.sets) > gamesTotal(prev.sets);
   if (gemEnded) out.push((cur.sets.length > prev.sets.length ? "Set: " : "Gem: ") + winner + ".");
   else {
