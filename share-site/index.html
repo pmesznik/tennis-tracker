@@ -201,7 +201,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-  import { commentaryFor, newState, speak } from "./commentator.js";
+  import { commentaryFor, newState, speak, viewerLang, UI } from "./commentator.js";
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyDgjd3EhID7KR-krrNNXx3Uv5yny9LkCsE",
@@ -330,15 +330,15 @@
   const $id = (x) => document.getElementById(x);
   // Komentator głosowy: domyślnie wyłączony przy każdym wejściu. Włączenie kliknięciem
   // spełnia wymóg przeglądarek, że dźwięk startuje po geście użytkownika.
-  const CMT = { on: false, st: newState() };
+  const CMT = { on: false, st: newState(), lang: viewerLang() }; // język z systemu widza: pl albo en
   function setupCommentator() {
     const b = $id("cmt");
     if (!window.speechSynthesis) return;
-    const paint = () => { b.textContent = CMT.on ? "🔊 Komentator: włączony" : "🔇 Komentator: wyłączony"; b.setAttribute("aria-pressed", CMT.on); };
+    const paint = () => { b.textContent = UI[CMT.lang][CMT.on ? "on" : "off"]; b.setAttribute("aria-pressed", CMT.on); };
     b.hidden = false; b.style.display = "";
     b.onclick = () => {
       CMT.on = !CMT.on;
-      if (CMT.on) speak("Komentator włączony."); else speechSynthesis.cancel();
+      if (CMT.on) speak(UI[CMT.lang].hello, CMT.lang); else speechSynthesis.cancel();
       paint();
     };
     paint();
@@ -475,8 +475,8 @@
     applyTheme(data.pal, surface);
     const winner = data.matchWinner || null;
     const isPaused = !!(data.paused && !winner);
-    const said = commentaryFor(LIVE.data, data, CMT.st); // zawsze, żeby serie liczyły się też przy wyciszeniu
-    if (CMT.on) speak(said);
+    const said = commentaryFor(LIVE.data, data, CMT.st, CMT.lang); // zawsze, żeby serie liczyły się też przy wyciszeniu
+    if (CMT.on) speak(said, CMT.lang);
     LIVE.data = data; LIVE.recvAt = Date.now(); LIVE.names = [t1, t2];
 
     const parsed = sets.map((x) => { const m = /^(\d+)-(\d+)/.exec(String(x)); return m ? [Number(m[1]), Number(m[2])] : null; });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { commentaryFor as cf, newState, speakNames, pickVoice, spokenDuration } from "../share-site/commentator.js";
+import { commentaryFor as cf, newState, speakNames, pickVoice, spokenDuration, viewerLang } from "../share-site/commentator.js";
 
 const base = { v: 2, t1: ["Iga Kowalska"], t2: ["Alicja Nowak"], sets: ["0-0"], pts: [0, 0], gameA: 0, gameB: 0, server: "team1" };
 const commentaryFor = (p, c, st) => cf(p, c, st || newState(() => 0)); // rnd=0: zawsze pierwszy wariant
@@ -76,5 +76,41 @@ describe("komentator", () => {
     expect(commentaryFor(c, d, st)).not.toContain("z rzędu"); // seria przerwana zwykłym punktem
     expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["6-4"], pts: [1, 0] }))).toBe("Set: Iga.");
     expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["5-5"], pts: [0, 1] }))).toBe("Gem: Alicja.");
+  });
+
+  it("język z systemu widza: polski tylko dla polskiego, inaczej angielski", () => {
+    expect(viewerLang({ languages: ["pl-PL", "en"] })).toBe("pl");
+    expect(viewerLang({ language: "pl" })).toBe("pl");
+    expect(viewerLang({ languages: ["en-GB", "pl"] })).toBe("en");
+    expect(viewerLang({ languages: ["de-DE"] })).toBe("en");
+    expect(viewerLang({})).toBe("en");
+  });
+  it("angielski: punkt, wynik, imiona, piłki, serie, podsumowanie, czas", () => {
+    const en = (p, c, st) => cf(p, c, st || newState(() => 0), "en");
+    expect(en(base, at({ pts: [1, 0], gameA: 15 }))).toBe("Point, Iga. fifteen love.");
+    expect(speakNames(["Alicja Kowalska"], ["Alicja Nowak"], "en")).toEqual(["Alicja Kowalska", "Alicja Nowak"]);
+    expect(speakNames(["Ola K", "Ewa M"], ["Ola N", "Ewa P"], "en")[0]).toBe("Ola K and Ewa M");
+    expect(en(at({ pts: [0, 1] }), at({ pts: [0, 2], ss: "breakpoint" }))).toContain("Break point, Alicja!");
+    expect(en(at({ ss: "breakpoint", pts: [0, 1] }), at({ pts: [1, 1] }))).toContain("Break point saved by Iga!");
+    expect(en(base, at({ pts: [0, 1], df: 5 }))).toMatch(/^Double fault, Iga\. Point, Alicja\./);
+    const end = { pts: [1, 0], matchWinner: "team2", sets: ["3-6", "4-6"], dur: 80 * 60000 };
+    expect(en(base, at(end))).toBe("Game, set and match! Alicja wins the match. First set: six three. Second set: six four. The match lasted one hour and twenty minutes.");
+    expect(en(base, at({ ...end, matchWinner: "team1", t1: ["A", "B"] }))).toContain("A and B win the match.");
+    expect([spokenDuration(61 * 60000, "en"), spokenDuration(125 * 60000, "en"), spokenDuration(100, "en")]).toEqual(["one hour and one minute", "two hours and five minutes", "less than a minute"]);
+    const st = newState(() => 0); let p = base; const r = [];
+    for (let i = 1; i <= 3; i++) { const c = at({ pts: [i, 0] }); r.push(cf(p, c, st, "en")); p = c; }
+    expect(r[2]).toContain("Iga wins three points in a row.");
+  });
+  it("angielskie warianty też bez powtórzeń z rzędu", () => {
+    const st = newState(Math.random), flags = [];
+    for (let i = 0; i < 40; i++) flags.push(cf(at({ pts: [i, 0] }), at({ pts: [i + 1, 0], ss: "setpoint" }), st, "en").includes("We have"));
+    for (let i = 1; i < flags.length; i++) expect(flags[i]).not.toBe(flags[i - 1]);
+  });
+  it("głos angielski: żeński wg kolejności, nie męski", () => {
+    const v = (...n) => n.map((name) => ({ name, lang: "en-US" }));
+    expect(pickVoice(v("Microsoft David", "Google US English", "Microsoft Aria Online (Natural)"), "en").name).toMatch(/Aria/);
+    expect(pickVoice(v("Microsoft David", "Google US English"), "en").name).toBe("Google US English");
+    expect(pickVoice(v("Microsoft David", "Female Zed"), "en").name).toBe("Female Zed");
+    expect(pickVoice([{ name: "Zofia", lang: "pl-PL" }], "en")).toBeNull();
   });
 });

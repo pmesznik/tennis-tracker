@@ -1,34 +1,110 @@
 // Komentator głosowy widoku na żywo: czysta logika komunikatów (testowana w tests/commentator.test.js)
-// i odczyt przez Web Speech API. Komunikaty są w mianowniku ("Punkt: Iga"), bo imion nie odmieniamy.
-const GAME = { 0: "zero", 15: "piętnaście", 30: "trzydzieści", 40: "czterdzieści" };
-const first = (n) => String(n).trim().split(/\s+/)[0];
+// i odczyt przez Web Speech API. Język wynika z systemu widza: polski tylko gdy system jest po polsku,
+// w każdym innym przypadku angielski. Po polsku imion nie odmieniamy ("Punkt: Iga"), więc mianownik.
 
-// Samo imię; imię i nazwisko tylko gdy obie strony mają takie samo imię (też w deblu: "A i B").
-export function speakNames(t1, t2) {
-  const short = (a) => (a || []).filter(Boolean).map(first).join(" i ");
-  const full = (a) => (a || []).filter(Boolean).join(" i ");
-  const s = [short(t1), short(t2)];
-  if (s[0].toLowerCase() === s[1].toLowerCase()) return [full(t1) || "Gracz 1", full(t2) || "Gracz 2"];
-  return [s[0] || "Gracz 1", s[1] || "Gracz 2"];
+/** "pl" gdy pierwszy język przeglądarki/systemu widza jest polski, inaczej zawsze "en". */
+export function viewerLang(nav = typeof navigator !== "undefined" ? navigator : {}) {
+  const l = String((nav.languages && nav.languages[0]) || nav.language || "").toLowerCase();
+  return l.startsWith("pl") ? "pl" : "en";
 }
 
-const NUM = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć", "dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście", "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"];
-const TENS = ["", "", "dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt"];
-const num = (n, fem) => {
+// ---------- liczebniki ----------
+const PL_NUM = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć", "dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście", "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"];
+const PL_TENS = ["", "", "dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt"];
+const plNum = (n, fem) => {
   if (fem && n === 2) return "dwie";
-  if (n < 20) return NUM[n];
-  return TENS[Math.floor(n / 10)] + (n % 10 ? " " + num(n % 10, fem) : "");
+  if (n < 20) return PL_NUM[n];
+  return PL_TENS[Math.floor(n / 10)] + (n % 10 ? " " + plNum(n % 10, fem) : "");
 };
-const ORD = ["", "Pierwszy", "Drugi", "Trzeci", "Czwarty", "Piąty"];
 // 2-4 (ale nie 12-14) -> mianownik mnogi, reszta -> dopełniacz mnogi
 const few = (n) => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
 
+const EN_NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const EN_TENS = ["", "", "twenty", "thirty", "forty", "fifty"];
+const enNum = (n) => (n < 20 ? EN_NUM[n] : EN_TENS[Math.floor(n / 10)] + (n % 10 ? " " + EN_NUM[n % 10] : ""));
+
+// ---------- teksty: po jednym pakiecie na język; tablice to warianty losowane bez powtórzeń ----------
+const PL = {
+  and: " i ", anon: ["Gracz 1", "Gracz 2"], voice: "pl-PL",
+  game: { 0: "zero", 15: "piętnaście", 30: "trzydzieści", 40: "czterdzieści" },
+  ord: ["", "Pierwszy", "Drugi", "Trzeci", "Czwarty", "Piąty"],
+  num: (n) => plNum(n),
+  gems: (n) => plNum(n) + (few(n) ? " gemy" : " gemów"),
+  points: (n) => plNum(n) + (few(n) ? " punkty" : " punktów"),
+  dfs: (n) => plNum(n) + (few(n) ? " podwójne błędy" : " podwójnych błędów"),
+  dur(ms) {
+    const total = Math.round(ms / 60000), h = Math.floor(total / 60), m = total % 60;
+    const hp = h === 0 ? "" : h === 1 ? "godzinę" : h < 12 ? plNum(h, true) + (few(h) ? " godziny" : " godzin") : h + " godzin";
+    const mp = m === 0 ? "" : m === 1 ? "minutę" : plNum(m, true) + (few(m) ? " minuty" : " minut");
+    return hp && mp ? hp + " i " + mp : hp || mp || "krócej niż minutę";
+  },
+  pt: ["Punkt: {w}.", "{w} zdobywa punkt.", "Punkt wygrywa {w}."],
+  gem: ["Gem: {w}.", "{w} wygrywa gema.", "Gema bierze {w}."],
+  set: ["Set: {w}.", "{w} wygrywa seta.", "Seta zgarnia {w}."],
+  df: ["Podwójny błąd: {s}.", "{s} popełnia podwójny błąd.", "Podwójny błąd serwisowy: {s}."],
+  deuce: ["Równowaga.", "Jest równowaga."],
+  adv: ["Przewaga: {a}.", "Przewagę ma {a}."],
+  saved: ["Break point obroniony przez: {s}!", "{s} broni break pointa.", "Obroniona piłka na przełamanie: {s}!"],
+  dfrun3: ["{s} znowu podwójnie błądzi, to już kolejny z rzędu!", "Kolejny podwójny błąd z rzędu: {s}. Serwis się sypie."],
+  dfrun2: ["Dwa podwójne błędy z rzędu: {s}.", "{s} po raz drugi z rzędu psuje oba serwisy."],
+  dftot: ["{s} ma już {n} w tym meczu.", "To już {n} {s}."],
+  gemrun: ["{w} wygrywa już {g} z rzędu.", "Seria {g} z rzędu: {w}!", "{w} jest na fali: {g} z rzędu."],
+  ptrun: ["{w} zdobywa {p} z rzędu.", "Seria {p} z rzędu: {w}.", "{w} nie oddaje punktu: {p} z rzędu."],
+  mp: ["Piłka meczowa!", "Mamy piłkę meczową!"],
+  sp: ["Piłka setowa!", "Jest piłka setowa!"],
+  bp: ["Break point: {r}!", "Piłka na przełamanie: {r}!"],
+  fin: "Gem, set i mecz!", win: "Mecz wygrywa {w}.", winPl: "Mecz wygrywają {w}.",
+  setLine: "{o} set: {a} {b}.", took: "Mecz trwał {d}.",
+};
+const EN = {
+  and: " and ", anon: ["Player 1", "Player 2"], voice: "en-US",
+  game: { 0: "love", 15: "fifteen", 30: "thirty", 40: "forty" },
+  ord: ["", "First", "Second", "Third", "Fourth", "Fifth"],
+  num: enNum,
+  gems: (n) => enNum(n) + " games",
+  points: (n) => enNum(n) + " points",
+  dfs: (n) => enNum(n) + " double faults",
+  dur(ms) {
+    const total = Math.round(ms / 60000), h = Math.floor(total / 60), m = total % 60;
+    const hp = h === 0 ? "" : enNum(h) + (h === 1 ? " hour" : " hours");
+    const mp = m === 0 ? "" : enNum(m) + (m === 1 ? " minute" : " minutes");
+    return hp && mp ? hp + " and " + mp : hp || mp || "less than a minute";
+  },
+  pt: ["Point, {w}.", "{w} takes the point.", "Point to {w}."],
+  gem: ["Game, {w}.", "{w} wins the game.", "{w} takes the game."],
+  set: ["Set, {w}.", "{w} wins the set.", "{w} takes the set!"],
+  df: ["Double fault, {s}.", "{s} double faults.", "That's a double fault from {s}."],
+  deuce: ["Deuce.", "We're at deuce."],
+  adv: ["Advantage, {a}.", "{a} has the advantage."],
+  saved: ["Break point saved by {s}!", "{s} saves the break point.", "{s} holds off the break point!"],
+  dfrun3: ["{s} double faults again, that's a run of them!", "Another double fault in a row from {s}. The serve is falling apart."],
+  dfrun2: ["Two double faults in a row from {s}.", "{s} misses both serves for the second time running."],
+  dftot: ["{s} has {n} in this match.", "That's already {n} for {s}."],
+  gemrun: ["{w} has won {g} in a row.", "A run of {g}: {w}!", "{w} is on a roll: {g} in a row."],
+  ptrun: ["{w} wins {p} in a row.", "A run of {p}: {w}.", "{w} isn't giving up a point: {p} in a row."],
+  mp: ["Match point!", "We have match point!"],
+  sp: ["Set point!", "We have set point!"],
+  bp: ["Break point, {r}!", "Break point chance for {r}!"],
+  fin: "Game, set and match!", win: "{w} wins the match.", winPl: "{w} win the match.",
+  setLine: "{o} set: {a} {b}.", took: "The match lasted {d}.",
+};
+const PACK = { pl: PL, en: EN };
+
+const first = (n) => String(n).trim().split(/\s+/)[0];
+
+// Samo imię; imię i nazwisko tylko gdy obie strony mają takie samo imię (też w deblu: "A i B").
+export function speakNames(t1, t2, lang = "pl") {
+  const P = PACK[lang];
+  const short = (a) => (a || []).filter(Boolean).map(first).join(P.and);
+  const full = (a) => (a || []).filter(Boolean).join(P.and);
+  const s = [short(t1), short(t2)];
+  if (s[0].toLowerCase() === s[1].toLowerCase()) return [full(t1) || P.anon[0], full(t2) || P.anon[1]];
+  return [s[0] || P.anon[0], s[1] || P.anon[1]];
+}
+
 /** "godzinę i dwadzieścia minut", "dwie godziny", "pięćdziesiąt trzy minuty", "krócej niż minutę". */
-export function spokenDuration(ms) {
-  const total = Math.round(ms / 60000), h = Math.floor(total / 60), m = total % 60;
-  const hp = h === 0 ? "" : h === 1 ? "godzinę" : h < 12 ? num(h, true) + (few(h) ? " godziny" : " godzin") : h + " godzin";
-  const mp = m === 0 ? "" : m === 1 ? "minutę" : num(m, true) + (few(m) ? " minuty" : " minut");
-  return hp && mp ? hp + " i " + mp : hp || mp || "krócej niż minutę";
+export function spokenDuration(ms, lang = "pl") {
+  return PACK[lang].dur(ms);
 }
 
 const gamesTotal = (sets) => (sets || []).reduce((n, x) => {
@@ -36,19 +112,6 @@ const gamesTotal = (sets) => (sets || []).reduce((n, x) => {
   return m ? n + Number(m[1]) + Number(m[2]) : n;
 }, 0);
 const pts = (d) => (Array.isArray(d?.pts) ? d.pts[0] + d.pts[1] : null);
-
-// Podsumowanie na koniec: zwycięzca (forma bezrodzajowa, bo płci z imienia nie zgadujemy), gemy w setach
-// z perspektywy zwycięzcy i czas meczu (dur przychodzi w ostatniej migawce).
-function finalSummary(cur, n1, n2) {
-  const w1 = cur.matchWinner === "team1", name = w1 ? n1 : n2;
-  const out = ["Gem, set i mecz!", "Mecz " + (/ i /.test(name) ? "wygrywają " : "wygrywa ") + name + "."];
-  (cur.sets || []).forEach((x, i) => {
-    const m = /^(\d+)-(\d+)/.exec(String(x));
-    if (m && ORD[i + 1] && +m[1] + +m[2] > 0) { const [a, b] = w1 ? [m[1], m[2]] : [m[2], m[1]]; out.push(ORD[i + 1] + " set: " + (NUM[a] ?? a) + " " + (NUM[b] ?? b) + "."); }
-  });
-  if (cur.dur != null) out.push("Mecz trwał " + spokenDuration(cur.dur) + ".");
-  return out;
-}
 
 // Stan komentatora między migawkami: serie i ostatnio użyte warianty (żeby się nie powtarzały).
 export function newState(rnd = Math.random) {
@@ -65,7 +128,7 @@ function pick(st, key, variants) {
   return variants[i];
 }
 const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]);
-const say = (st, key, variants, o) => fill(pick(st, key, variants), o);
+const say = (st, P, key, o) => fill(pick(st, key, P[key]), o || {});
 
 const setDone = (x) => {
   const m = /^(\d+)-(\d+)/.exec(String(x));
@@ -75,15 +138,34 @@ const setDone = (x) => {
 };
 const streak = (r, who) => { r.n = r.who === who ? r.n + 1 : 1; r.who = who; return r.n; };
 
+// Podsumowanie na koniec: zwycięzca (po polsku forma bezrodzajowa, bo płci z imienia nie zgadujemy),
+// gemy w setach z perspektywy zwycięzcy i czas meczu (dur przychodzi w ostatniej migawce).
+function finalSummary(cur, n1, n2, P) {
+  const w1 = cur.matchWinner === "team1", name = w1 ? n1 : n2;
+  const plural = ((w1 ? cur.t1 : cur.t2) || []).filter(Boolean).length > 1;
+  const num = (x) => (P.num(+x) ?? x);
+  const out = [P.fin, fill(plural ? P.winPl : P.win, { w: name })];
+  (cur.sets || []).forEach((x, i) => {
+    const m = /^(\d+)-(\d+)/.exec(String(x));
+    if (m && P.ord[i + 1] && +m[1] + +m[2] > 0) {
+      const [a, b] = w1 ? [m[1], m[2]] : [m[2], m[1]];
+      out.push(fill(P.setLine, { o: P.ord[i + 1], a: +a < 20 ? num(a) : a, b: +b < 20 ? num(b) : b }));
+    }
+  });
+  if (cur.dur != null) out.push(fill(P.took, { d: P.dur(cur.dur) }));
+  return out;
+}
+
 /** Tekst do przeczytania po nowym punkcie albo null (pierwsza migawka, brak nowego punktu, nieznany zwycięzca).
  *  st: stan z newState(), zmieniany przy każdej migawce, także gdy komentator jest wyciszony. */
-export function commentaryFor(prev, cur, st = newState()) {
+export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
   if (!prev || !cur || cur.v < 2) return null;
+  const P = PACK[lang] || EN;
   const pp = pts(prev), cp = pts(cur);
   if (pp == null || cp == null || cp <= pp) return null;
   const d1 = cur.pts[0] - prev.pts[0], d2 = cur.pts[1] - prev.pts[1];
   if ((d1 > 0) === (d2 > 0)) { st.pt = { who: null, n: 0 }; st.gem = { who: null, n: 0 }; st.df = { who: null, n: 0 }; return null; } // pominięte migawki: nie zgadujemy
-  const [n1, n2] = speakNames(cur.t1, cur.t2);
+  const [n1, n2] = speakNames(cur.t1, cur.t2, lang);
   const wt = d1 > 0 ? "team1" : "team2";
   const winner = wt === "team1" ? n1 : n2;
   const nm = (t) => (t === "team2" ? n2 : n1);
@@ -92,8 +174,8 @@ export function commentaryFor(prev, cur, st = newState()) {
 
   const dfNow = cur.df != null && cur.df !== prev.df;
   const dfRun = dfNow ? streak(st.df, server) : (st.df = { who: null, n: 0 }).n;
-  if (dfNow) out.push(say(st, "df", ["Podwójny błąd: {s}.", "{s} popełnia podwójny błąd.", "Podwójny błąd serwisowy: {s}."], { s: sName }));
-  if (cur.matchWinner) return [...out, ...finalSummary(cur, n1, n2)].join(" ");
+  if (dfNow) out.push(say(st, P, "df", { s: sName }));
+  if (cur.matchWinner) return [...out, ...finalSummary(cur, n1, n2, P)].join(" ");
 
   const changed = cur.sets.findIndex((x, i) => x !== prev.sets[i]);
   const gemEnded = gamesTotal(cur.sets) > gamesTotal(prev.sets);
@@ -102,53 +184,58 @@ export function commentaryFor(prev, cur, st = newState()) {
   const gemRun = gemEnded ? streak(st.gem, wt) : st.gem.n;
   const extras = [];
 
-  if (gemEnded) {
-    out.push(setEnded
-      ? say(st, "set", ["Set: {w}.", "{w} wygrywa seta.", "Seta zgarnia {w}."], { w: winner })
-      : say(st, "gem", ["Gem: {w}.", "{w} wygrywa gema.", "Gema bierze {w}."], { w: winner }));
-  } else {
-    out.push(say(st, "pt", ["Punkt: {w}.", "{w} zdobywa punkt.", "Punkt wygrywa {w}."], { w: winner }));
-    if (cur.ss === "deuce") out.push(say(st, "deuce", ["Równowaga.", "Jest równowaga."], {}));
-    else if (cur.ss === "advantage") out.push(say(st, "adv", ["Przewaga: {a}.", "Przewagę ma {a}."], { a: nm(cur.sw) }));
-    else if (cur.gameA != null && cur.gameB != null) out.push((GAME[cur.gameA] ?? cur.gameA) + " " + (GAME[cur.gameB] ?? cur.gameB) + ".");
+  if (gemEnded) out.push(say(st, P, setEnded ? "set" : "gem", { w: winner }));
+  else {
+    out.push(say(st, P, "pt", { w: winner }));
+    if (cur.ss === "deuce") out.push(say(st, P, "deuce"));
+    else if (cur.ss === "advantage") out.push(say(st, P, "adv", { a: nm(cur.sw) }));
+    else if (cur.gameA != null && cur.gameB != null) out.push((P.game[cur.gameA] ?? cur.gameA) + " " + (P.game[cur.gameB] ?? cur.gameB) + ".");
   }
 
   // Jedna uwaga naraz, od najciekawszej: obroniony break point, podwójne błędy, seria gemów, seria punktów.
-  if (prev.ss === "breakpoint" && wt === server) extras.push(say(st, "saved", ["Break point obroniony przez: {s}!", "{s} broni break pointa.", "Obroniona piłka na przełamanie: {s}!"], { s: sName }));
+  if (prev.ss === "breakpoint" && wt === server) extras.push(say(st, P, "saved", { s: sName }));
   if (dfNow) {
     const total = cur[server === "team2" ? "st2" : "st1"]?.doubleFaults;
-    if (dfRun >= 3) extras.push(say(st, "dfrun3", ["{s} znowu podwójnie błądzi, to już kolejny z rzędu!", "Kolejny podwójny błąd z rzędu: {s}. Serwis się sypie."], { s: sName }));
-    else if (dfRun === 2) extras.push(say(st, "dfrun2", ["Dwa podwójne błędy z rzędu: {s}.", "{s} po raz drugi z rzędu psuje oba serwisy."], { s: sName }));
-    else if ([3, 5, 8, 10, 15].includes(total)) extras.push(say(st, "dftot", ["{s} ma już {n} w tym meczu.", "To już {n} {s}."], { s: sName, n: num(total) + (few(total) ? " podwójne błędy" : " podwójnych błędów") }));
+    if (dfRun >= 3) extras.push(say(st, P, "dfrun3", { s: sName }));
+    else if (dfRun === 2) extras.push(say(st, P, "dfrun2", { s: sName }));
+    else if ([3, 5, 8, 10, 15].includes(total)) extras.push(say(st, P, "dftot", { s: sName, n: P.dfs(total) }));
   }
-  if (gemEnded && gemRun >= 3) extras.push(say(st, "gemrun", ["{w} wygrywa już {g} z rzędu.", "Seria {g} z rzędu: {w}!", "{w} jest na fali: {g} z rzędu."], { w: winner, g: num(gemRun) + (few(gemRun) ? " gemy" : " gemów") }));
-  if (ptRun >= 3 && ptRun % 2 === 1) extras.push(say(st, "ptrun", ["{w} zdobywa {p} z rzędu.", "Seria {p} z rzędu: {w}.", "{w} nie oddaje punktu: {p} z rzędu."], { w: winner, p: num(ptRun) + (few(ptRun) ? " punkty" : " punktów") }));
+  if (gemEnded && gemRun >= 3) extras.push(say(st, P, "gemrun", { w: winner, g: P.gems(gemRun) }));
+  if (ptRun >= 3 && ptRun % 2 === 1) extras.push(say(st, P, "ptrun", { w: winner, p: P.points(ptRun) }));
   if (extras.length) out.push(extras[0]);
 
-  if (cur.ss === "matchpoint") out.push(say(st, "mp", ["Piłka meczowa!", "Mamy piłkę meczową!"], {}));
-  else if (cur.ss === "setpoint") out.push(say(st, "sp", ["Piłka setowa!", "Jest piłka setowa!"], {}));
-  else if (cur.ss === "breakpoint") out.push(say(st, "bp", ["Break point: {r}!", "Piłka na przełamanie: {r}!"], { r: nm(server === "team1" ? "team2" : "team1") }));
+  if (cur.ss === "matchpoint") out.push(say(st, P, "mp"));
+  else if (cur.ss === "setpoint") out.push(say(st, P, "sp"));
+  else if (cur.ss === "breakpoint") out.push(say(st, P, "bp", { r: nm(server === "team1" ? "team2" : "team1") }));
   return out.join(" ");
 }
 
-// Stała kolejność preferencji, niezależna od przeglądarki widza: najpierw żeńskie polskie głosy
-// (Edge: Zofia Online Natural, Safari/iOS: Zosia, Windows: Paulina, Chrome: Google polski), potem
-// dowolny nie-męski pl-PL, na końcu dowolny pl-PL. Parametry brzmienia są te same dla każdego głosu.
-const PREFERRED = [/zofia.*natural|natural.*zofia/i, /zofia/i, /zosia/i, /paulina/i, /google.*polski|polski.*google/i, /agnieszka|ewa|female|kobiec/i];
-const MALE = /adam|marek|jakub|krzysztof|male|męsk/i;
-export function pickVoice(voices) {
-  const pl = voices.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith("pl"));
-  for (const re of PREFERRED) { const v = pl.find((x) => re.test(x.name)); if (v) return v; }
-  return pl.find((v) => !MALE.test(v.name)) || pl[0] || null;
+// Stała kolejność preferencji, niezależna od przeglądarki widza: najpierw żeńskie głosy w ustalonej
+// kolejności, potem dowolny nie-męski głos danego języka, na końcu dowolny. Parametry brzmienia są te same.
+const PREFERRED = {
+  pl: [/zofia.*natural|natural.*zofia/i, /zofia/i, /zosia/i, /paulina/i, /google.*polski|polski.*google/i, /agnieszka|ewa|female|kobiec/i],
+  en: [/aria.*natural|jenny.*natural|natural.*(aria|jenny)/i, /aria|jenny/i, /samantha/i, /google (us|uk) english/i, /zira|hazel|susan|karen|moira|tessa|serena|female/i],
+};
+const MALE = /\b(adam|marek|jakub|krzysztof|david|mark|james|george|daniel|alex|fred|guy|ryan)\b|(?<!fe)male|męsk/i;
+export function pickVoice(voices, lang = "pl") {
+  const mine = voices.filter((v) => v.lang.replace("_", "-").toLowerCase().startsWith(lang));
+  for (const re of PREFERRED[lang] || []) { const v = mine.find((x) => re.test(x.name)); if (v) return v; }
+  return mine.find((v) => !MALE.test(v.name)) || mine[0] || null;
 }
 
-export function speak(text) {
+export function speak(text, lang = "pl") {
   const S = window.speechSynthesis;
   if (!S || !text) return;
-  const u = new SpeechSynthesisUtterance(text), v = pickVoice(S.getVoices());
+  const u = new SpeechSynthesisUtterance(text), v = pickVoice(S.getVoices(), lang);
   if (v) u.voice = v;
-  u.lang = v ? v.lang : "pl-PL";
+  u.lang = v ? v.lang : PACK[lang].voice;
   u.rate = 1.12; u.pitch = 1.1; u.volume = 1;
   S.cancel(); // nowy punkt przerywa spóźniony poprzedni komunikat
   S.speak(u);
 }
+
+/** Napisy przycisku i powitanie, w języku komentatora. */
+export const UI = {
+  pl: { on: "🔊 Komentator: włączony", off: "🔇 Komentator: wyłączony", hello: "Komentator włączony." },
+  en: { on: "🔊 Commentator: on", off: "🔇 Commentator: off", hello: "Commentator on." },
+};
