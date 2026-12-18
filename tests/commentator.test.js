@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { commentaryFor, speakNames, pickVoice, spokenDuration } from "../share-site/commentator.js";
+import { commentaryFor as cf, newState, speakNames, pickVoice, spokenDuration } from "../share-site/commentator.js";
 
 const base = { v: 2, t1: ["Iga Kowalska"], t2: ["Alicja Nowak"], sets: ["0-0"], pts: [0, 0], gameA: 0, gameB: 0, server: "team1" };
+const commentaryFor = (p, c, st) => cf(p, c, st || newState(() => 0)); // rnd=0: zawsze pierwszy wariant
 const at = (o) => ({ ...base, ...o });
 
 describe("komentator", () => {
@@ -44,5 +45,36 @@ describe("komentator", () => {
     expect(pickVoice(names("Google polski", "Microsoft Paulina - Polish")).name).toMatch(/Paulina/);
     expect(pickVoice(names("Adam", "Google polski")).name).toBe("Google polski");
     expect(pickVoice([{ name: "Zira", lang: "en-US" }])).toBeNull();
+  });
+
+  it("warianty się nie powtarzają dwa razy z rzędu", () => {
+    const st = newState(Math.random), jest = [];
+    for (let i = 0; i < 40; i++) jest.push(cf(at({ pts: [i, 0] }), at({ pts: [i + 1, 0], ss: "setpoint" }), st).includes("Jest piłka"));
+    for (let i = 1; i < jest.length; i++) expect(jest[i]).not.toBe(jest[i - 1]);
+  });
+  it("seria punktów od trzech (3, 5, 7), seria gemów od trzech", () => {
+    const st = newState(() => 0);
+    let p = base; const r = [];
+    for (let i = 1; i <= 5; i++) { const c = at({ pts: [i, 0], gameA: 40 }); r.push(commentaryFor(p, c, st)); p = c; }
+    expect(r[1]).not.toContain("z rzędu");
+    expect(r[2]).toContain("Iga zdobywa trzy punkty z rzędu.");
+    expect(r[3]).not.toContain("z rzędu");
+    expect(r[4]).toContain("pięć punktów z rzędu");
+    const s2 = newState(() => 0); let q = at({ pts: [0, 0], sets: ["0-0"] }); const g = [];
+    ["1-0", "2-0", "3-0"].forEach((row, i) => { const c = at({ pts: [4 * (i + 1), 0], sets: [row] }); g.push(commentaryFor(q, c, s2)); q = c; });
+    expect(g[1]).not.toContain("z rzędu");
+    expect(g[2]).toContain("Iga wygrywa już trzy gemy z rzędu.");
+  });
+  it("obroniony break point, podwójne błędy z rzędu, koniec seta", () => {
+    expect(commentaryFor(at({ ss: "breakpoint", pts: [0, 1] }), at({ pts: [1, 1] }))).toContain("Break point obroniony przez: Iga!");
+    const st = newState(() => 0);
+    const a = at({ pts: [0, 1], df: 1 }), b = at({ pts: [0, 2], df: 2 });
+    expect(commentaryFor(base, a, st)).toContain("Podwójny błąd: Iga.");
+    expect(commentaryFor(a, b, st)).toContain("Dwa podwójne błędy z rzędu: Iga.");
+    const c = at({ pts: [1, 2], df: 2 }), d = at({ pts: [1, 3], df: 3 });
+    commentaryFor(b, c, st);
+    expect(commentaryFor(c, d, st)).not.toContain("z rzędu"); // seria przerwana zwykłym punktem
+    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["6-4"], pts: [1, 0] }))).toBe("Set: Iga.");
+    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["5-5"], pts: [0, 1] }))).toBe("Gem: Alicja.");
   });
 });
