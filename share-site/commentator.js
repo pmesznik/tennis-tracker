@@ -53,6 +53,7 @@ const PL = {
   mp: ["Piłka meczowa!", "Mamy piłkę meczową!"],
   sp: ["Piłka setowa!", "Jest piłka setowa!"],
   bp: ["Break point: {r}!", "Piłka na przełamanie: {r}!"],
+  start: ["Mecz rozpoczyna {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."], startPl: ["Mecz rozpoczynają {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."],
   fin: "Gem, set i mecz!", win: "Mecz wygrywa {w}.", winPl: "Mecz wygrywają {w}.",
   setLine: "{o} set: {a} {b}.", took: "Mecz trwał {d}.",
 };
@@ -85,6 +86,7 @@ const EN = {
   mp: ["Match point!", "We have match point!"],
   sp: ["Set point!", "We have set point!"],
   bp: ["Break point, {r}!", "Break point chance for {r}!"],
+  start: ["{w} serves first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."], startPl: ["{w} serve first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."],
   fin: "Game, set and match!", win: "{w} wins the match.", winPl: "{w} win the match.",
   setLine: "{o} set: {a} {b}.", took: "The match lasted {d}.",
 };
@@ -161,6 +163,11 @@ function finalSummary(cur, n1, n2, P) {
 export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
   if (!prev || !cur || cur.v < 2) return null;
   const P = PACK[lang] || EN;
+  // Start: serwujący właśnie wybrany (albo zamieniony) przed pierwszym punktem.
+  if (cur.server && cur.server !== prev.server && pts(cur) === 0 && !cur.matchWinner) {
+    const [n1, n2] = speakNames(cur.t1, cur.t2, lang), t = cur.server === "team2" ? cur.t2 : cur.t1;
+    return say(st, P, (t || []).filter(Boolean).length > 1 ? "startPl" : "start", { w: cur.server === "team2" ? n2 : n1 });
+  }
   const pp = pts(prev), cp = pts(cur);
   if (pp == null || cp == null || cp <= pp) return null;
   const d1 = cur.pts[0] - prev.pts[0], d2 = cur.pts[1] - prev.pts[1];

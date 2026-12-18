@@ -130,6 +130,8 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     }
     const updated = storage.updateMatch(match.id, patch);
     setMatch(updated);
+    // Widz słyszy od razu, kto zaczyna serwisem (komentator: "Mecz rozpoczyna ...").
+    if (updated.liveShareEnabled) publishLiveScore(updated.id, buildLivePayload(updated, computeScore(rules, updated.pointLog, updated.initialServer, updated.startedAt)));
   };
 
   // Ustala kolejność serwisu drużyny, która właśnie zaczyna swój pierwszy w
