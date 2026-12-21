@@ -47,7 +47,10 @@ export function isChangeover(score, hasPoints) {
   if (!hasPoints || !g || score.matchWinner) return false;
   if (g.isTiebreak) {
     const n = Number(g.a) + Number(g.b);
-    return n > 0 && n % 6 === 0;
+    if (n > 0 || !g.isSuperTiebreak) return n > 0 && n % 6 === 0;
+    // super tie-break po zakończonym secie: zmiana stron jak po każdym secie z nieparzystą liczbą gemów
+    const last = score.sets[score.sets.length - 1];
+    return !!last && (last.a + last.b) % 2 === 1;
   }
   if (g.a !== "0" || g.b !== "0") return false;
   const gamesInSet = score.curSetGamesA + score.curSetGamesB - 2 * (score.setStartGames || 0);

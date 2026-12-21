@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { pointLabel, buildGames } from "../src/matchtracker/gameFlow.js";
+import { pointLabel, buildGames, isChangeover } from "../src/matchtracker/gameFlow.js";
+import { computeScore, PRESETS } from "../src/matchtracker/scoringEngine.js";
+import { gamesLog, setSpec } from "./helpers.js";
 
 describe("gameFlow", () => {
   it("podpisy wyniku zwycięzcy punktu", () => {
@@ -19,5 +21,18 @@ describe("gameFlow", () => {
     expect(g[0].points.map((p) => p.label)).toEqual(["15", "30", "40", "gem"]);
     expect(g[1]).toMatchObject({ set: 1, game: 2, winner: "team2" });
     expect(g[1].points[0].a).toBe(false);
+  });
+  it("zmiana stron przed super tie-breakiem po secie z nieparzystą liczbą gemów", () => {
+    const rules = PRESETS.best_of_3_super_tb;
+    const w = (a, b, win) => gamesLog(setSpec(win, win === "team1" ? "team2" : "team1", 6, b));
+    const log = [...w(6, 3, "team1"), ...w(6, 4, "team2")]; // 6-3 i 4-6 -> 1:1
+    const afterSet1 = computeScore(rules, w(6, 3, "team1"), "team1");
+    expect(isChangeover(afterSet1, true)).toBe(true); // 9 gemów
+    const score = computeScore(rules, log, "team1");
+    expect(score.game.isSuperTiebreak).toBe(true);
+    expect(isChangeover(score, true)).toBe(false); // 6-4 = 10 gemów, parzysta
+    const odd = computeScore(rules, [...w(6, 3, "team1"), ...w(6, 3, "team2")], "team1");
+    expect(odd.game.isSuperTiebreak).toBe(true);
+    expect(isChangeover(odd, true)).toBe(true);
   });
 });
