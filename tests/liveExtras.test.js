@@ -20,6 +20,7 @@ describe("buildLiveExtras", () => {
     const sc = computeScore(rules, m.pointLog, "team1", m.startedAt);
     const e = buildLiveExtras(m, sc, 10000);
     expect(e.v).toBe(2);
+    expect(e.ns).toBe(0);
     expect(e.ms).toBe(9000);
     expect(e.ps).toBe(10000 - 7000);
     expect(e.pts).toEqual([5, 1]);

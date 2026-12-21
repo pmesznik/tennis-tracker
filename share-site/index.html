@@ -213,7 +213,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-  import { commentaryFor, newState, speak, viewerLang, UI } from "./commentator.js";
+  import { commentaryFor, newState, speak, stopSpeaking, viewerLang, UI } from "./commentator.js";
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyDgjd3EhID7KR-krrNNXx3Uv5yny9LkCsE",
@@ -350,7 +350,7 @@
     b.hidden = false; b.style.display = "";
     b.onclick = () => {
       CMT.on = !CMT.on;
-      if (CMT.on) speak(UI[CMT.lang].hello, CMT.lang); else speechSynthesis.cancel();
+      if (CMT.on) speak(UI[CMT.lang].hello, CMT.lang); else stopSpeaking();
       paint();
     };
     paint();

@@ -177,8 +177,9 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const commitPoint = (winner, extra = {}) => {
     const point = { winner, server: score.pointServer ?? score.server, t: Date.now() - pausedMs, ...extra };
     const log = [...match.pointLog, point];
-    // Zmiana stron: pauza włącza się sama (czas całkowity płynie dalej).
-    const brk = isChangeover(computeScore(rules, log, match.initialServer || TEAM1, match.startedAt), true);
+    // Zmiana stron i koniec seta (przerwa między setami): pauza włącza się sama (czas całkowity płynie dalej).
+    const next = computeScore(rules, log, match.initialServer || TEAM1, match.startedAt);
+    const brk = isChangeover(next, true) || (next.sets.length > score.sets.length && !next.matchWinner);
     persist(log, brk ? { pausedAt: Date.now() } : {});
   };
 

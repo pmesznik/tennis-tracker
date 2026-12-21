@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { commentaryFor as cf, newState, speakNames, pickVoice, spokenDuration, viewerLang } from "../share-site/commentator.js";
+import { describe, it, expect, vi } from "vitest";
+import { commentaryFor as cf, newState, speakNames, pickVoice, spokenDuration, viewerLang, speak, stopSpeaking } from "../share-site/commentator.js";
 
 const base = { v: 2, t1: ["Iga Kowalska"], t2: ["Alicja Nowak"], sets: ["0-0"], pts: [0, 0], gameA: 0, gameB: 0, server: "team1" };
 const commentaryFor = (p, c, st) => cf(p, c, st || newState(() => 0)); // rnd=0: zawsze pierwszy wariant
@@ -74,7 +74,7 @@ describe("komentator", () => {
     const c = at({ pts: [1, 2], df: 2 }), d = at({ pts: [1, 3], df: 3 });
     commentaryFor(b, c, st);
     expect(commentaryFor(c, d, st)).not.toContain("z rzędu"); // seria przerwana zwykłym punktem
-    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["6-4"], pts: [1, 0] }))).toBe("Set: Iga. Sześć cztery.");
+    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["6-4"], pts: [1, 0] }))).toBe("Set: Iga. Sześć cztery. Przerwa między setami.");
     expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["5-5"], pts: [0, 1] }))).toBe("Gem: Alicja. Pięć pięć w gemach.");
   });
 
@@ -153,5 +153,39 @@ describe("komentator", () => {
     expect(commentaryFor(base, at({ pts: [1, 0], ss: "setpoint", sw: "team2" }))).toContain("Piłka setowa: Alicja!");
     expect(cf(base, at({ pts: [1, 0], ss: "matchpoint", sw: "team1" }), newState(() => 0), "en")).toContain("Match point for Iga!");
     expect(commentaryFor(base, at({ pts: [1, 0], ss: "matchpoint" }))).toContain("Piłka meczowa!");
+  });
+
+  it("koniec seta rozpoznany po ns (także dla krótkich setów), z przerwą", () => {
+    const s = (a, b) => commentaryFor(at({ sets: [a], ns: 0, pts: [0, 0] }), at({ sets: [b, "0-0"], ns: 1, pts: [1, 0] }));
+    expect(s("3-2", "4-2")).toBe("Set: Iga. Cztery dwa. Przerwa między setami."); // set do 4 gemów
+    expect(cf(at({ sets: ["5-4"], ns: 0, pts: [0, 0] }), at({ sets: ["6-4", "0-0"], ns: 1, pts: [1, 0] }), newState(() => 0), "en")).toBe("Set, Iga. Six four. Set break.");
+  });
+  it("cofnięty punkt zeruje serie, koniec meczu bez punktu (krecz) jest ogłoszony", () => {
+    const st = newState(() => 0);
+    let p = base;
+    for (let i = 1; i <= 2; i++) { const c = at({ pts: [i, 0] }); commentaryFor(p, c, st); p = c; }
+    expect(commentaryFor(p, at({ pts: [1, 0] }), st)).toBeNull(); // cofnięcie
+    expect(commentaryFor(at({ pts: [1, 0] }), at({ pts: [2, 0] }), st)).not.toContain("z rzędu");
+    const end = commentaryFor(at({ pts: [3, 1] }), at({ pts: [3, 1], matchWinner: "team1", sets: ["6-3", "2-0"], dur: 3600000 }));
+    expect(end).toBe("Koniec meczu. Mecz wygrywa Iga. Pierwszy set: sześć trzy. Drugi set: dwa zero. Mecz trwał godzinę.");
+  });
+  it("mowa: kolejka zamiast przerywania, zdanie po zdaniu, stop czyści", () => {
+    const spoken = [], pending = [];
+    globalThis.SpeechSynthesisUtterance = function (text) { this.text = text; };
+    globalThis.window = { speechSynthesis: { getVoices: () => [], speak: (u) => { spoken.push(u.text); pending.push(u); }, cancel: vi.fn() } };
+    const finish = () => pending.shift().onend();
+    speak("Punkt: Iga. Piętnaście zero.", "pl");
+    speak("Gem: Iga.", "pl");
+    expect(spoken).toEqual(["Punkt: Iga."]); // drugi komunikat czeka, nie ucina pierwszego
+    finish(); expect(spoken).toEqual(["Punkt: Iga.", "Piętnaście zero."]);
+    finish(); expect(spoken.at(-1)).toBe("Gem: Iga.");
+    for (let i = 0; i < 6; i++) speak("Punkt " + i + ".", "pl"); // zaległości: najstarsze odpadają
+    finish();
+    stopSpeaking();
+    pending.length = 0;
+    expect(window.speechSynthesis.cancel).toHaveBeenCalled();
+    speak("Po stopie.", "pl");
+    expect(spoken.at(-1)).toBe("Po stopie.");
+    delete globalThis.window; delete globalThis.SpeechSynthesisUtterance;
   });
 });
