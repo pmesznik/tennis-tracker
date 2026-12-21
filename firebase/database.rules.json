@@ -1,5 +1,6 @@
 {
   "rules": {
+    "control": { ".read": true, ".write": false },
     "liveMatches": {
       "$matchId": {
         ".read": true,
