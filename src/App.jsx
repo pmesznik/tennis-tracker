@@ -421,6 +421,7 @@ export default function App() {
             />
             <div style={{ textAlign: "center", fontSize: 12, color: t.textMuted, padding: "0 0 calc(20px + var(--sab))" }}>
               {APP_NAME} v{APP_VERSION} · ID {getDeviceId()}
+              <div>{langCtx.t("app.reportNotice")}</div>
             </div>
           </>
         )}

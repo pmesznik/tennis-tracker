@@ -1,6 +1,17 @@
 {
   "rules": {
     "control": { ".read": true, ".write": false },
+    "devices": {
+      "$id": {
+        ".read": false,
+        ".write": "$id.length == 8",
+        ".validate": "newData.hasChildren(['names', 'v', 'seen'])",
+        "names": { "$i": { ".validate": "newData.isString() && newData.val().length <= 60 && $i.length <= 2" } },
+        "v": { ".validate": "newData.isNumber()" },
+        "seen": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
     "liveMatches": {
       "$matchId": {
         ".read": true,
