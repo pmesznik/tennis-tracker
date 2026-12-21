@@ -121,10 +121,11 @@
   .box + .box{ margin-top:12px; }
   .box h3{ margin:0 0 8px; font-size:11px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted); }
   .v2top{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
-  .sc{ display:grid; grid-template-columns:1fr; gap:16px; justify-items:center; }
+  .sc{ display:grid; grid-template-columns:minmax(0,1fr); gap:16px; justify-items:center; }
   .sc-names{ width:100%; }
   .prow{ display:flex; align-items:center; gap:10px; padding:5px 0; }
-  .prow .nm{ flex:1; min-width:0; font-size:20px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .prow .nm{ flex:1; min-width:0; font-size:20px; font-weight:800; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.15; overflow-wrap:anywhere; }
+  @media (max-width:420px){ .prow .nm{ font-size:16px; } }
   .prow .bar-s{ width:5px; height:26px; border-radius:3px; flex:0 0 auto; }
   .prow .ss{ display:flex; gap:6px; font-family:var(--score); font-size:28px; font-weight:700; }
   .prow .ss span{ min-width:26px; text-align:center; color:var(--text-sub); }

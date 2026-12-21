@@ -28,6 +28,7 @@ function buildLivePayload(match, score, secondServe = false) {
     sets: match.endReason ? earlySetsRow(match) : buildSetRow(match.rules, score),
     gameA: score.game?.a ?? null,
     gameB: score.game?.b ?? null,
+    ...(match.isDoubles && currentServerPlayerName(match, score) ? { sn: currentServerPlayerName(match, score) } : {}), // debel: serwujący zawodnik (komentator)
     server: match.initialServer ? (score.pointServer ?? score.server) : null, // przed wyborem serwującego nikt jeszcze nie serwuje
     matchWinner: match.resultWinner || score.matchWinner,
     paused: match.pausedAt != null, // pauza (przerwa): widz widzi plakietkę zamiast NA ŻYWO
