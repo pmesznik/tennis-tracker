@@ -65,11 +65,13 @@ export function liveStatus(match, score) {
   const log = match.pointLog || [];
   const init = match.initialServer || TEAM1;
   const server = score.pointServer ?? score.server;
-  if (score.isMatchPoint) return { k: "matchpoint" };
+  const next = (w) => computeScore(match.rules, [...log, { winner: w, server }], init, match.startedAt);
+  // Kto ma piłkę: ten, czyj kolejny punkt kończy mecz/seta (przy obu albo żadnym: bez imienia).
+  const holder = (f) => { try { const a = f(next(TEAM1)), b = f(next(TEAM2)); return a && !b ? { w: TEAM1 } : b && !a ? { w: TEAM2 } : {}; } catch { return {}; } };
+  if (score.isMatchPoint) return { k: "matchpoint", ...holder((x) => x.matchWinner) };
   try {
-    const next = (w) => computeScore(match.rules, [...log, { winner: w, server }], init, match.startedAt);
     const n1 = next(TEAM1), n2 = next(TEAM2);
-    if (n1.sets.length > score.sets.length || n2.sets.length > score.sets.length) return { k: "setpoint" };
+    if (n1.sets.length > score.sets.length || n2.sets.length > score.sets.length) return { k: "setpoint", ...holder((x) => x.sets.length > score.sets.length) };
     if (!score.game?.isTiebreak) {
       const returner = server === TEAM1 ? n2 : n1;
       if (returner.completedGames > score.completedGames) return { k: "breakpoint" };

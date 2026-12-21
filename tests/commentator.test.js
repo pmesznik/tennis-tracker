@@ -12,16 +12,16 @@ describe("komentator", () => {
     expect(speakNames(["Ola K", "Ewa M"], ["Ola N", "Ewa P"])).toEqual(["Ola K i Ewa M", "Ola N i Ewa P"]);
   });
   it("punkt i wynik", () => {
-    expect(commentaryFor(base, at({ pts: [1, 0], gameA: 15 }))).toBe("Punkt: Iga. piętnaście zero.");
+    expect(commentaryFor(base, at({ pts: [1, 0], gameA: 15 }))).toBe("Punkt: Iga. Iga prowadzi piętnaście zero.");
   });
   it("nic na pierwszej migawce ani bez nowego punktu", () => {
     expect(commentaryFor(null, base)).toBeNull();
     expect(commentaryFor(base, base)).toBeNull();
   });
   it("gem, równowaga, piłki decydujące, podwójny błąd", () => {
-    expect(commentaryFor(at({ pts: [3, 1], sets: ["0-0"] }), at({ pts: [4, 1], sets: ["1-0"] }))).toBe("Gem: Iga.");
+    expect(commentaryFor(at({ pts: [3, 1], sets: ["0-0"] }), at({ pts: [4, 1], sets: ["1-0"] }))).toBe("Gem: Iga. Iga prowadzi jeden zero w gemach.");
     expect(commentaryFor(at({ pts: [2, 3] }), at({ pts: [2, 4], ss: "deuce" }))).toBe("Punkt: Alicja. Równowaga.");
-    expect(commentaryFor(base, at({ pts: [0, 1], ss: "breakpoint" }))).toContain("Break point: Alicja!");
+    expect(commentaryFor(base, at({ pts: [0, 1], ss: "breakpoint" }))).toContain("Alicja ma break pointa!");
     expect(commentaryFor(base, at({ pts: [1, 0], ss: "setpoint" }))).toContain("Piłka setowa!");
     expect(commentaryFor(base, at({ pts: [0, 1], df: 5 }))).toMatch(/^Drugi serwis też błędny\. Podwójny błąd: Iga\. Punkt: Alicja\./);
     expect(commentaryFor(base, at({ pts: [1, 0], matchWinner: "team1" }))).toBe("Gem, set i mecz! Mecz wygrywa Iga.");
@@ -66,7 +66,7 @@ describe("komentator", () => {
     expect(g[2]).toContain("Iga wygrywa już trzy gemy z rzędu.");
   });
   it("obroniony break point, podwójne błędy z rzędu, koniec seta", () => {
-    expect(commentaryFor(at({ ss: "breakpoint", pts: [0, 1] }), at({ pts: [1, 1] }))).toContain("Break point obroniony przez: Iga!");
+    expect(commentaryFor(at({ ss: "breakpoint", pts: [0, 1] }), at({ pts: [1, 1] }))).toContain("Iga broni break pointa!");
     const st = newState(() => 0);
     const a = at({ pts: [0, 1], df: 1 }), b = at({ pts: [0, 2], df: 2 });
     expect(commentaryFor(base, a, st)).toContain("Podwójny błąd: Iga.");
@@ -74,8 +74,8 @@ describe("komentator", () => {
     const c = at({ pts: [1, 2], df: 2 }), d = at({ pts: [1, 3], df: 3 });
     commentaryFor(b, c, st);
     expect(commentaryFor(c, d, st)).not.toContain("z rzędu"); // seria przerwana zwykłym punktem
-    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["6-4"], pts: [1, 0] }))).toBe("Set: Iga.");
-    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["5-5"], pts: [0, 1] }))).toBe("Gem: Alicja.");
+    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["6-4"], pts: [1, 0] }))).toBe("Set: Iga. Sześć cztery.");
+    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["5-5"], pts: [0, 1] }))).toBe("Gem: Alicja. Pięć pięć w gemach.");
   });
 
   it("język z systemu widza: polski tylko dla polskiego, inaczej angielski", () => {
@@ -87,10 +87,10 @@ describe("komentator", () => {
   });
   it("angielski: punkt, wynik, imiona, piłki, serie, podsumowanie, czas", () => {
     const en = (p, c, st) => cf(p, c, st || newState(() => 0), "en");
-    expect(en(base, at({ pts: [1, 0], gameA: 15 }))).toBe("Point, Iga. fifteen love.");
+    expect(en(base, at({ pts: [1, 0], gameA: 15 }))).toBe("Point, Iga. Iga leads fifteen love.");
     expect(speakNames(["Alicja Kowalska"], ["Alicja Nowak"], "en")).toEqual(["Alicja Kowalska", "Alicja Nowak"]);
     expect(speakNames(["Ola K", "Ewa M"], ["Ola N", "Ewa P"], "en")[0]).toBe("Ola K and Ewa M");
-    expect(en(at({ pts: [0, 1] }), at({ pts: [0, 2], ss: "breakpoint" }))).toContain("Break point, Alicja!");
+    expect(en(at({ pts: [0, 1] }), at({ pts: [0, 2], ss: "breakpoint" }))).toContain("Break point for Alicja!");
     expect(en(at({ ss: "breakpoint", pts: [0, 1] }), at({ pts: [1, 1] }))).toContain("Break point saved by Iga!");
     expect(en(base, at({ pts: [0, 1], df: 5 }))).toMatch(/^Second serve missed too\. Double fault, Iga\. Point, Alicja\./);
     const end = { pts: [1, 0], matchWinner: "team2", sets: ["3-6", "4-6"], dur: 80 * 60000 };
@@ -131,5 +131,27 @@ describe("komentator", () => {
     const df = commentaryFor(at({ s2: 1 }), at({ pts: [0, 1], df: 7 }));
     expect(df).toContain("Drugi serwis też błędny. Podwójny błąd: Iga.");
     expect(df).not.toContain("pierwszego");
+  });
+
+  it("wynik w punktach: prowadzący z imieniem, remis bez; tie-break słowami", () => {
+    const sc = (a, b, o = {}) => commentaryFor(base, at({ pts: [1, 0], gameA: a, gameB: b, ...o }));
+    expect(sc(30, 15)).toContain("Iga prowadzi trzydzieści piętnaście.");
+    expect(sc(15, 30)).toContain("Alicja prowadzi trzydzieści piętnaście.");
+    expect(sc(15, 15)).toContain("Piętnaście piętnaście.");
+    expect(sc(5, 3, { ss: "tiebreak" })).toContain("Iga prowadzi pięć trzy.");
+    expect(cf(base, at({ pts: [1, 0], gameA: 30, gameB: 30 }), newState(() => 0), "en")).toContain("Thirty all.");
+  });
+  it("gem: wynik w gemach, tie-break i zmiana stron, set z wynikiem", () => {
+    const g = (rows, o = {}) => commentaryFor(at({ sets: ["2-3"], pts: [0, 0] }), at({ sets: [rows], pts: [1, 0], ...o }));
+    expect(g("3-3")).toBe("Gem: Iga. Trzy trzy w gemach.");
+    expect(g("4-3")).toBe("Gem: Iga. Iga prowadzi cztery trzy w gemach.");
+    expect(commentaryFor(at({ sets: ["5-6"], pts: [0, 0] }), at({ sets: ["6-6"], pts: [1, 0], ss: "tiebreak" }))).toContain("Tie-break!");
+    expect(g("3-3", { ss: "changeover" })).toContain("Zmiana stron.");
+    expect(commentaryFor(at({ sets: ["5-4"], pts: [0, 0] }), at({ sets: ["5-5"], pts: [0, 1] }), newState(() => 0))).toBe("Gem: Alicja. Pięć pięć w gemach.");
+  });
+  it("piłka setowa i meczowa z imieniem, gdy aplikacja je przesłała", () => {
+    expect(commentaryFor(base, at({ pts: [1, 0], ss: "setpoint", sw: "team2" }))).toContain("Piłka setowa: Alicja!");
+    expect(cf(base, at({ pts: [1, 0], ss: "matchpoint", sw: "team1" }), newState(() => 0), "en")).toContain("Match point for Iga!");
+    expect(commentaryFor(base, at({ pts: [1, 0], ss: "matchpoint" }))).toContain("Piłka meczowa!");
   });
 });

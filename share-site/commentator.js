@@ -45,15 +45,17 @@ const PL = {
   df: ["Drugi serwis też błędny. Podwójny błąd: {s}.", "Podwójny błąd serwisowy! {s} myli się dwa razy.", "{s}: błąd drugiego serwisu, to podwójny błąd."],
   deuce: ["Równowaga.", "Jest równowaga."],
   adv: ["Przewaga: {a}.", "Przewagę ma {a}."],
-  saved: ["Break point obroniony przez: {s}!", "{s} broni break pointa.", "Obroniona piłka na przełamanie: {s}!"],
+  saved: ["{s} broni break pointa!", "Break point obroniony, {s} wychodzi z opresji!", "Obroniona piłka na przełamanie: {s}!"],
   dfrun3: ["{s} znowu podwójnie błądzi, to już kolejny z rzędu!", "Kolejny podwójny błąd z rzędu: {s}. Serwis się sypie."],
   dfrun2: ["Dwa podwójne błędy z rzędu: {s}.", "{s} po raz drugi z rzędu psuje oba serwisy."],
-  dftot: ["{s} ma już {n} w tym meczu.", "To już {n} {s}."],
+  dftot: ["{s} ma już {n} w tym meczu.", "{s}: już {n} w tym meczu."],
   gemrun: ["{w} wygrywa już {g} z rzędu.", "Seria {g} z rzędu: {w}!", "{w} jest na fali: {g} z rzędu."],
   ptrun: ["{w} zdobywa {p} z rzędu.", "Seria {p} z rzędu: {w}.", "{w} nie oddaje punktu: {p} z rzędu."],
-  mp: ["Piłka meczowa!", "Mamy piłkę meczową!"],
-  sp: ["Piłka setowa!", "Jest piłka setowa!"],
-  bp: ["Break point: {r}!", "Piłka na przełamanie: {r}!"],
+  mp: ["Piłka meczowa!", "Mamy piłkę meczową!"], mpn: ["Piłka meczowa: {n}!", "{n} ma piłkę meczową!"],
+  sp: ["Piłka setowa!", "Jest piłka setowa!"], spn: ["Piłka setowa: {n}!", "{n} ma piłkę setową!"],
+  bp: ["{r} ma break pointa!", "{r} ma szansę na przełamanie!"],
+  tb: ["Tie-break!", "Będzie tie-break."], chg: ["Zmiana stron.", "Zawodnicy zmieniają strony."],
+  lead: "{l} prowadzi {a} {b}.", tie: "{a} {a}.", gLead: "{l} prowadzi {a} {b} w gemach.", gTie: "{a} {a} w gemach.", setSc: "{a} {b}.",
   start: ["Mecz rozpoczyna {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."], startPl: ["Mecz rozpoczynają {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."],
   fin: "Gem, set i mecz!", win: "Mecz wygrywa {w}.", winPl: "Mecz wygrywają {w}.",
   setLine: "{o} set: {a} {b}.", took: "Mecz trwał {d}.",
@@ -85,9 +87,11 @@ const EN = {
   dftot: ["{s} has {n} in this match.", "That's already {n} for {s}."],
   gemrun: ["{w} has won {g} in a row.", "A run of {g}: {w}!", "{w} is on a roll: {g} in a row."],
   ptrun: ["{w} wins {p} in a row.", "A run of {p}: {w}.", "{w} isn't giving up a point: {p} in a row."],
-  mp: ["Match point!", "We have match point!"],
-  sp: ["Set point!", "We have set point!"],
-  bp: ["Break point, {r}!", "Break point chance for {r}!"],
+  mp: ["Match point!", "We have match point!"], mpn: ["Match point for {n}!", "{n} has match point!"],
+  sp: ["Set point!", "We have set point!"], spn: ["Set point for {n}!", "{n} has set point!"],
+  bp: ["Break point for {r}!", "{r} has a break point!"],
+  tb: ["Tiebreak!", "We're going to a tiebreak."], chg: ["Change of ends.", "Players change ends."],
+  lead: "{l} leads {a} {b}.", tie: "{a} all.", gLead: "{l} leads {a} {b} in games.", gTie: "{a} all in games.", setSc: "{a} {b}.",
   start: ["{w} serves first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."], startPl: ["{w} serve first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."],
   fin: "Game, set and match!", win: "{w} wins the match.", winPl: "{w} win the match.",
   setLine: "{o} set: {a} {b}.", took: "The match lasted {d}.",
@@ -133,6 +137,15 @@ function pick(st, key, variants) {
 }
 const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 const say = (st, P, key, o) => fill(pick(st, key, P[key]), o || {});
+
+// Wynik z imieniem prowadzącego (kto ma więcej, mówi się pierwszy), przy remisie bez imienia.
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+function lead(P, a, b, n1, n2, game) {
+  const w = (v) => P.game[v] ?? (Number.isInteger(+v) && +v < 20 ? P.num(+v) : v);
+  const x = +a, y = +b;
+  if (x === y) return cap(fill(game ? P.gTie : P.tie, { a: w(a) }));
+  return fill(game ? P.gLead : P.lead, x > y ? { l: n1, a: w(a), b: w(b) } : { l: n2, a: w(b), b: w(a) });
+}
 
 const setDone = (x) => {
   const m = /^(\d+)-(\d+)/.exec(String(x));
@@ -198,12 +211,18 @@ export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
   const gemRun = gemEnded ? streak(st.gem, wt) : st.gem.n;
   const extras = [];
 
-  if (gemEnded) out.push(say(st, P, setEnded ? "set" : "gem", { w: winner }));
-  else {
+  if (gemEnded) {
+    out.push(say(st, P, setEnded ? "set" : "gem", { w: winner }));
+    const m = changed >= 0 ? /^(\d+)-(\d+)/.exec(String(cur.sets[changed])) : null;
+    if (m && setEnded) { const [a, b] = wt === "team1" ? [m[1], m[2]] : [m[2], m[1]]; out.push(cap(fill(P.setSc, { a: P.num(+a), b: P.num(+b) }))); }
+    else if (m) out.push(lead(P, m[1], m[2], n1, n2, true));
+    if (!setEnded && cur.ss === "tiebreak") out.push(say(st, P, "tb"));
+    else if (cur.ss === "changeover") out.push(say(st, P, "chg"));
+  } else {
     out.push(say(st, P, "pt", { w: winner }));
     if (cur.ss === "deuce") out.push(say(st, P, "deuce"));
     else if (cur.ss === "advantage") out.push(say(st, P, "adv", { a: nm(cur.sw) }));
-    else if (cur.gameA != null && cur.gameB != null) out.push((P.game[cur.gameA] ?? cur.gameA) + " " + (P.game[cur.gameB] ?? cur.gameB) + ".");
+    else if (cur.gameA != null && cur.gameB != null) out.push(lead(P, cur.gameA, cur.gameB, n1, n2, false));
   }
 
   // Jedna uwaga naraz, od najciekawszej: obroniony break point, podwójne błędy, seria gemów, seria punktów.
@@ -218,8 +237,10 @@ export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
   if (ptRun >= 3 && ptRun % 2 === 1) extras.push(say(st, P, "ptrun", { w: winner, p: P.points(ptRun) }));
   if (extras.length) out.push(extras[0]);
 
-  if (cur.ss === "matchpoint") out.push(say(st, P, "mp"));
-  else if (cur.ss === "setpoint") out.push(say(st, P, "sp"));
+  if (cur.ss === "matchpoint" || cur.ss === "setpoint") {
+    const k = cur.ss === "matchpoint" ? "mp" : "sp";
+    out.push(cur.sw ? say(st, P, k + "n", { n: nm(cur.sw) }) : say(st, P, k)); // imię tylko, gdy aplikacja je przesłała
+  }
   else if (cur.ss === "breakpoint") out.push(say(st, P, "bp", { r: nm(server === "team1" ? "team2" : "team1") }));
   return out.join(" ");
 }
