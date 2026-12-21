@@ -23,7 +23,7 @@ describe("komentator", () => {
     expect(commentaryFor(at({ pts: [2, 3] }), at({ pts: [2, 4], ss: "deuce" }))).toBe("Punkt: Alicja. Równowaga.");
     expect(commentaryFor(base, at({ pts: [0, 1], ss: "breakpoint" }))).toContain("Break point: Alicja!");
     expect(commentaryFor(base, at({ pts: [1, 0], ss: "setpoint" }))).toContain("Piłka setowa!");
-    expect(commentaryFor(base, at({ pts: [0, 1], df: 5 }))).toMatch(/^Podwójny błąd: Iga\. Punkt: Alicja\./);
+    expect(commentaryFor(base, at({ pts: [0, 1], df: 5 }))).toMatch(/^Drugi serwis też błędny\. Podwójny błąd: Iga\. Punkt: Alicja\./);
     expect(commentaryFor(base, at({ pts: [1, 0], matchWinner: "team1" }))).toBe("Gem, set i mecz! Mecz wygrywa Iga.");
   });
   it("podsumowanie meczu: zwycięzca, sety z perspektywy zwycięzcy, czas", () => {
@@ -92,7 +92,7 @@ describe("komentator", () => {
     expect(speakNames(["Ola K", "Ewa M"], ["Ola N", "Ewa P"], "en")[0]).toBe("Ola K and Ewa M");
     expect(en(at({ pts: [0, 1] }), at({ pts: [0, 2], ss: "breakpoint" }))).toContain("Break point, Alicja!");
     expect(en(at({ ss: "breakpoint", pts: [0, 1] }), at({ pts: [1, 1] }))).toContain("Break point saved by Iga!");
-    expect(en(base, at({ pts: [0, 1], df: 5 }))).toMatch(/^Double fault, Iga\. Point, Alicja\./);
+    expect(en(base, at({ pts: [0, 1], df: 5 }))).toMatch(/^Second serve missed too\. Double fault, Iga\. Point, Alicja\./);
     const end = { pts: [1, 0], matchWinner: "team2", sets: ["3-6", "4-6"], dur: 80 * 60000 };
     expect(en(base, at(end))).toBe("Game, set and match! Alicja wins the match. First set: six three. Second set: six four. The match lasted one hour and twenty minutes.");
     expect(en(base, at({ ...end, matchWinner: "team1", t1: ["A", "B"] }))).toContain("A and B win the match.");
@@ -122,5 +122,14 @@ describe("komentator", () => {
     expect(commentaryFor(pre, at({ server: "team1", t1: ["Alicja K"], t2: ["Alicja N"] }))).toBe("Mecz rozpoczyna Alicja K.");
     expect(commentaryFor(at({ server: "team1" }), at({ server: "team1" }))).toBeNull(); // bez zmiany serwującego cisza
     expect(commentaryFor(at({ server: "team1", pts: [1, 0] }), at({ server: "team2", pts: [1, 0] }))).toBeNull(); // zmiana serwisu w trakcie meczu to nie start
+  });
+
+  it("błąd pierwszego serwisu jest odróżniony od podwójnego błędu", () => {
+    expect(commentaryFor(base, at({ s2: 1 }))).toBe("Błąd pierwszego serwisu: Iga. Drugi serwis.");
+    expect(cf(base, at({ s2: 1, server: "team2" }), newState(() => 0), "en")).toBe("First serve fault, Alicja. Second serve.");
+    expect(commentaryFor(at({ s2: 1 }), at({ s2: 1 }))).toBeNull(); // powtórzona migawka: cisza
+    const df = commentaryFor(at({ s2: 1 }), at({ pts: [0, 1], df: 7 }));
+    expect(df).toContain("Drugi serwis też błędny. Podwójny błąd: Iga.");
+    expect(df).not.toContain("pierwszego");
   });
 });

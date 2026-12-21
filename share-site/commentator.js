@@ -41,7 +41,8 @@ const PL = {
   pt: ["Punkt: {w}.", "{w} zdobywa punkt.", "Punkt wygrywa {w}."],
   gem: ["Gem: {w}.", "{w} wygrywa gema.", "Gema bierze {w}."],
   set: ["Set: {w}.", "{w} wygrywa seta.", "Seta zgarnia {w}."],
-  df: ["Podwójny błąd: {s}.", "{s} popełnia podwójny błąd.", "Podwójny błąd serwisowy: {s}."],
+  fault1: ["Błąd pierwszego serwisu: {s}. Drugi serwis.", "{s} myli się pierwszym serwisem. Drugi serwis.", "Pierwszy serwis w siatce lub w aut: {s}. Teraz drugi serwis."],
+  df: ["Drugi serwis też błędny. Podwójny błąd: {s}.", "Podwójny błąd serwisowy! {s} myli się dwa razy.", "{s}: błąd drugiego serwisu, to podwójny błąd."],
   deuce: ["Równowaga.", "Jest równowaga."],
   adv: ["Przewaga: {a}.", "Przewagę ma {a}."],
   saved: ["Break point obroniony przez: {s}!", "{s} broni break pointa.", "Obroniona piłka na przełamanie: {s}!"],
@@ -74,7 +75,8 @@ const EN = {
   pt: ["Point, {w}.", "{w} takes the point.", "Point to {w}."],
   gem: ["Game, {w}.", "{w} wins the game.", "{w} takes the game."],
   set: ["Set, {w}.", "{w} wins the set.", "{w} takes the set!"],
-  df: ["Double fault, {s}.", "{s} double faults.", "That's a double fault from {s}."],
+  fault1: ["First serve fault, {s}. Second serve.", "{s} misses the first serve. Second serve now.", "First serve is out: {s}. Second serve."],
+  df: ["Second serve missed too. Double fault, {s}.", "Double fault! {s} misses both serves.", "{s}: second serve fault, that's a double fault."],
   deuce: ["Deuce.", "We're at deuce."],
   adv: ["Advantage, {a}.", "{a} has the advantage."],
   saved: ["Break point saved by {s}!", "{s} saves the break point.", "{s} holds off the break point!"],
@@ -163,6 +165,11 @@ function finalSummary(cur, n1, n2, P) {
 export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
   if (!prev || !cur || cur.v < 2) return null;
   const P = PACK[lang] || EN;
+  // Błąd pierwszego serwisu: migawka z s2 bez nowego punktu (po 2. serwisie punkt kończy się podwójnym błędem).
+  if (cur.s2 && !prev.s2 && cur.server && pts(cur) === pts(prev) && !cur.matchWinner) {
+    const [n1, n2] = speakNames(cur.t1, cur.t2, lang);
+    return say(st, P, "fault1", { s: cur.server === "team2" ? n2 : n1 });
+  }
   // Start: serwujący właśnie wybrany (albo zamieniony) przed pierwszym punktem.
   if (cur.server && cur.server !== prev.server && pts(cur) === 0 && !cur.matchWinner) {
     const [n1, n2] = speakNames(cur.t1, cur.t2, lang), t = cur.server === "team2" ? cur.t2 : cur.t1;
