@@ -20,6 +20,7 @@ import { Icon } from "./matchtracker/ui.jsx";
 import { pushBack, popBack } from "./backStack.js";
 import ScoreBoard, { SCORE_STYLES, getStoredScoreStyle, setStoredScoreStyle } from "./matchtracker/scoreboard.jsx";
 import appIcon from "./assets/app-icon.svg";
+import { getDeviceId } from "./remoteControl.js";
 import { maybeAutoBackup } from "./cloudBackup.js";
 
 // Ekran przy pierwszym uruchomieniu — wybór języka jest jawny (nie zgadujemy
@@ -419,7 +420,7 @@ export default function App() {
               }}
             />
             <div style={{ textAlign: "center", fontSize: 12, color: t.textMuted, padding: "0 0 calc(20px + var(--sab))" }}>
-              {APP_NAME} v{APP_VERSION}
+              {APP_NAME} v{APP_VERSION} · ID {getDeviceId()}
             </div>
           </>
         )}
