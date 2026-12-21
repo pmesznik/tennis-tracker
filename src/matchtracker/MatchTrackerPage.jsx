@@ -50,6 +50,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const [editingNames, setEditingNames] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [endingMatch, setEndingMatch] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // Cała apka przebarwia się na nawierzchnię tego meczu, dopóki go oglądamy.
   useEffect(() => {
@@ -107,6 +108,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       ...extraPatch,
     };
     const updated = storage.updateMatch(match.id, patch);
+    setSaveFailed(storage.lastSaveFailed());
     setMatch(updated);
     setStage(INITIAL_STAGE);
     if (updated.liveShareEnabled) publishLiveScore(updated.id, buildLivePayload(updated, newScore));
@@ -187,7 +189,14 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     const newLog = match.pointLog.slice(0, -1);
     // Cofnięcie do środka drugiego seta unieważnia wybór decydującego seta.
     const back = computeScore(rules, newLog, match.initialServer || TEAM1, match.startedAt);
-    persist(newLog, match.finalSetChosen && back.sets.length < 2 ? { finalSetChosen: false } : {});
+    const extra = match.finalSetChosen && back.sets.length < 2 ? { finalSetChosen: false } : {};
+    // Automatyczna pauza zmiany stron włączyła się razem z cofanym punktem: zdejmujemy ją.
+    const lastT = match.pointLog[match.pointLog.length - 1].t;
+    if (paused && lastT != null && match.pausedAt - pausedMs - lastT < 2000) {
+      extra.pausedMs = pausedMs + (Date.now() - match.pausedAt);
+      extra.pausedAt = null;
+    }
+    persist(newLog, extra);
   };
 
   // Poprawa imion i nazwisk w trakcie meczu. Nazwisko trafia w zapisie znanym
@@ -225,7 +234,8 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // Krecz / walkower / dyskwalifikacja: mecz kończy się przed czasem, wygrywa
   // rywal; punkty zagrane do tej chwili zostają w statystykach.
   const handleEndEarly = (reason, loserTeam) => {
-    const updated = storage.updateMatch(match.id, { status: "completed", endReason: reason, resultWinner: otherTeam(loserTeam), endedAt: Date.now() - pausedMs });
+    const updated = storage.updateMatch(match.id, { status: "completed", endReason: reason, resultWinner: otherTeam(loserTeam), endedAt: activeNow });
+    setSaveFailed(storage.lastSaveFailed());
     setMatch(updated);
     setEndingMatch(false);
     if (updated.liveShareEnabled && updated.initialServer) {
@@ -660,6 +670,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   return (
     <FullScreen>
       <TopBar title={`${name1} vs. ${name2}`} onBack={onBack} right={<>{matchClock}{namesButton}</>} />
+      {saveFailed && <div role="alert" style={{ background: t.danger, color: "#fff", padding: "6px 12px", fontSize: 13, fontWeight: 650, textAlign: "center" }}>{tr("tracker.saveFailed")}</div>}
       {Header}
       {TopRow}
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", ...pausedStyle }}>{body}</div>

@@ -11,6 +11,7 @@ import { computeScore } from "./scoringEngine.js";
 import { computeStats, computeBreakPoints, flowSeries, visibleStats } from "./stats.js";
 import { longestPoint, averagePointDurationMs, matchTimes } from "./time.js";
 import { getStoredPalette } from "../theme.js";
+import { translate, getStoredLang } from "../i18n.js";
 
 export const SHARE_BASE_URL = "https://pmesznik.github.io/tennis-tracker";
 
@@ -83,7 +84,10 @@ export function buildProShareUrl(match, setsRow) {
     fl: flowSeries(match.pointLog, 100),
     ar: avgRally,
   };
-  return `${SHARE_BASE_URL}/?pro=${toBase64Url(JSON.stringify(payload))}`;
+  let enc = toBase64Url(JSON.stringify(payload));
+  // Komunikatory obcinają bardzo długie linki: przy dużym meczu skracamy wykres przebiegu.
+  if (enc.length > 2000) { payload.fl = flowSeries(match.pointLog, 30); enc = toBase64Url(JSON.stringify(payload)); }
+  return `${SHARE_BASE_URL}/?pro=${enc}`;
 }
 
 // Link ze statystykami łącznymi dwóch zawodników (H2H): bilans meczów, setów,
@@ -129,5 +133,8 @@ export async function shareMatch(text, url) {
     }
     await navigator.clipboard?.writeText(url ? `${text}\n${url}` : text);
     alert("Skopiowano wynik do schowka");
-  } catch {}
+  } catch (e) {
+    // Anulowanie okna udostępniania nie jest błędem.
+    if (e?.name !== "AbortError" && !/cancel/i.test(String(e?.message || e))) alert(translate(getStoredLang(), "share.failed"));
+  }
 }
