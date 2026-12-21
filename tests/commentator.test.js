@@ -188,4 +188,11 @@ describe("komentator", () => {
     expect(spoken.at(-1)).toBe("Po stopie.");
     delete globalThis.window; delete globalThis.SpeechSynthesisUtterance;
   });
+  it("debel: błąd serwisu i podwójny błąd ogłasza serwującego zawodnika, nie parę", () => {
+    const d = { t1: ["Iga Kowalska", "Ewa Nowak"], t2: ["Alicja Nowak", "Ola Zet"], sn: "Ewa Nowak" };
+    expect(commentaryFor(at({ ...d, s2: undefined }), at({ ...d, s2: 1 }))).toContain("Ewa");
+    expect(commentaryFor(at({ ...d }), at({ ...d, pts: [0, 1], df: 5 }))).toMatch(/Podwójny błąd: Ewa\./);
+    const same = { ...d, t1: ["Ewa Kowalska", "Ewa Nowak"] };
+    expect(commentaryFor(at(same), at({ ...same, pts: [0, 1], df: 5 }))).toMatch(/Podwójny błąd: Ewa Nowak\./);
+  });
 });

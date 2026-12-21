@@ -100,6 +100,14 @@ const EN = {
 };
 const PACK = { pl: PL, en: EN };
 
+// W deblu błąd serwisu popełnia jeden zawodnik (sn z migawki), nie para; gdy partnerzy mają to samo imię, mówimy pełnym.
+function serverSpoken(snap, team, teamName) {
+  const sn = snap.sn, mates = ((team === "team2" ? snap.t2 : snap.t1) || []).filter(Boolean);
+  if (!sn || !mates.includes(sn)) return teamName;
+  const f = (x) => first(x).toLowerCase();
+  return mates.filter((m) => f(m) === f(sn)).length > 1 ? sn : first(sn);
+}
+
 const first = (n) => String(n).trim().split(/\s+/)[0];
 
 // Samo imię; imię i nazwisko tylko gdy obie strony mają takie samo imię (też w deblu: "A i B").
@@ -184,7 +192,7 @@ export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
   // Błąd pierwszego serwisu: migawka z s2 bez nowego punktu (po 2. serwisie punkt kończy się podwójnym błędem).
   if (cur.s2 && !prev.s2 && cur.server && pts(cur) === pts(prev) && !cur.matchWinner) {
     const [n1, n2] = speakNames(cur.t1, cur.t2, lang);
-    return say(st, P, "fault1", { s: cur.server === "team2" ? n2 : n1 });
+    return say(st, P, "fault1", { s: serverSpoken(cur, cur.server, cur.server === "team2" ? n2 : n1) });
   }
   // Start: serwujący właśnie wybrany (albo zamieniony) przed pierwszym punktem.
   if (cur.server && cur.server !== prev.server && pts(cur) === 0 && !cur.matchWinner) {
@@ -210,7 +218,7 @@ export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
 
   const dfNow = cur.df != null && cur.df !== prev.df;
   const dfRun = dfNow ? streak(st.df, server) : (st.df = { who: null, n: 0 }).n;
-  if (dfNow) out.push(say(st, P, "df", { s: sName }));
+  if (dfNow) out.push(say(st, P, "df", { s: serverSpoken(prev, server, sName) }));
   if (cur.matchWinner) return [...out, ...finalSummary(cur, n1, n2, P)].join(" ");
 
   const changed = cur.sets.findIndex((x, i) => x !== prev.sets[i]);
