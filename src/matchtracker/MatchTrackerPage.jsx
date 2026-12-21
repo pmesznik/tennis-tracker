@@ -186,6 +186,12 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   };
 
   const handleUndo = () => {
+    // Po pomyłkowym „Błąd serwisu” / „Piłka w grze” cofamy tylko etap, nie poprzedni punkt.
+    if (stage.name !== "serve1") {
+      setStage(INITIAL_STAGE);
+      if (match.liveShareEnabled && match.initialServer) publishLiveScore(match.id, buildLivePayload(match, score));
+      return;
+    }
     if (match.pointLog.length === 0) return;
     const newLog = match.pointLog.slice(0, -1);
     // Cofnięcie do środka drugiego seta unieważnia wybór decydującego seta.
@@ -489,6 +495,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // trwa świeży gem 0:0. Wtedy chip pauzy jest podświetlony.
   const atBreak = !paused && changeover;
   const notStarted = match.startedAt == null;
+  const canUndo = match.pointLog.length > 0 || stage.name !== "serve1";
   const PauseChip = (
     <button onClick={notStarted ? handleStart : paused ? handleResume : handlePause} aria-pressed={paused} aria-label={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} title={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} style={{
       background: paused || notStarted ? t.accent : atBreak ? t.tonalStrong : t.tonal,
@@ -515,11 +522,11 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
         )}
       </div>
       {PauseChip}
-      <button onClick={handleUndo} disabled={match.pointLog.length === 0 || paused || notStarted} style={{
-        background: match.pointLog.length ? t.tonal : "transparent", border: "none",
-        color: match.pointLog.length ? t.text : t.textMuted, borderRadius: 999, padding: "0 14px", minHeight: 40,
-        fontWeight: 650, fontSize: 13, cursor: match.pointLog.length ? "pointer" : "default", fontFamily: "inherit",
-        display: "flex", alignItems: "center", gap: 6, opacity: match.pointLog.length ? 1 : 0.6,
+      <button onClick={handleUndo} disabled={!canUndo || notStarted} style={{
+        background: canUndo ? t.tonal : "transparent", border: "none",
+        color: canUndo ? t.text : t.textMuted, borderRadius: 999, padding: "0 14px", minHeight: 40,
+        fontWeight: 650, fontSize: 13, cursor: canUndo ? "pointer" : "default", fontFamily: "inherit",
+        display: "flex", alignItems: "center", gap: 6, opacity: canUndo ? 1 : 0.6,
       }} aria-label={tr("common.undo")}><Icon name="undo" size={18} />{narrow ? null : tr("common.undo")}</button>
     </div>
   );
@@ -535,6 +542,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     return (
       <FullScreen>
         <TopBar title={`${name1} vs. ${name2}`} onBack={onBack} right={<>{matchClock}{namesButton}</>} />
+        {saveFailed && <div role="alert" style={{ background: t.danger, color: "#fff", padding: "6px 12px", fontSize: 13, fontWeight: 650, textAlign: "center" }}>{tr("tracker.saveFailed")}</div>}
         {Header}
         {TopRow}
         <div style={{ flex: 1, minHeight: 0, padding: "8px 16px calc(16px + var(--sab))", display: "flex", flexDirection: "column", gap: 12, ...pausedStyle }}>
