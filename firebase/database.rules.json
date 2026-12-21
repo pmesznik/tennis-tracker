@@ -3,8 +3,11 @@
     "liveMatches": {
       "$matchId": {
         ".read": true,
-        ".write": true,
-        ".validate": "newData.hasChildren(['t1', 't2', 'sets', 'updatedAt'])"
+        ".write": "$matchId.length >= 16 && $matchId.length <= 64",
+        ".validate": "newData.hasChildren(['t1', 't2', 'sets', 'updatedAt']) && newData.child('updatedAt').isNumber()",
+        "t1": { "$i": { ".validate": "newData.isString() && newData.val().length <= 60" } },
+        "t2": { "$i": { ".validate": "newData.isString() && newData.val().length <= 60" } },
+        "sets": { "$i": { ".validate": "newData.isString() && newData.val().length <= 20" } }
       }
     }
   }

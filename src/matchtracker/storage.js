@@ -29,14 +29,19 @@ export function listMatches() {
 }
 
 // Zwraca false, gdy zapis się nie udał (np. przepełniony localStorage).
+let lastSaveOk = true;
 function saveAll(matches) {
   try {
     localStorage.setItem(KEY, JSON.stringify(Array.isArray(matches) ? matches : []));
-    return true;
+    lastSaveOk = true;
   } catch {
-    return false;
+    lastSaveOk = false;
   }
+  return lastSaveOk;
 }
+
+// Czy ostatni zapis się powiódł (UI pokazuje ostrzeżenie, gdy nie).
+export const lastSaveFailed = () => !lastSaveOk;
 
 export function getMatch(id) {
   return listMatches().find((m) => m.id === id) || null;

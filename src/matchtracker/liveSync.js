@@ -8,8 +8,6 @@
 // ukrywanie configu) — matchId to losowy UUID, więc ścieżka jest praktycznie
 // niezgadywalna nawet przy w pełni otwartym odczycie/zapisie.
 // ─────────────────────────────────────────────────────────────────────────────
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getDatabase, ref, set, remove } from "firebase/database";
 
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDgjd3EhID7KR-krrNNXx3Uv5yny9LkCsE",
@@ -21,19 +19,18 @@ export const FIREBASE_CONFIG = {
   appId: "1:724796439670:web:da904995717555fa0ff357",
 };
 
-function db() {
+// Firebase ładujemy dopiero przy pierwszym użyciu, żeby nie ciążył na starcie aplikacji.
+async function fb() {
+  const [{ initializeApp, getApps, getApp }, d] = await Promise.all([import("firebase/app"), import("firebase/database")]);
   const app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG);
-  return getDatabase(app);
+  return { ...d, db: d.getDatabase(app) };
 }
 
 export function publishLiveScore(matchId, data) {
-  try {
-    set(ref(db(), `liveMatches/${matchId}`), { ...data, updatedAt: Date.now() }).catch(() => {});
-  } catch {}
+  const payload = { ...data, updatedAt: Date.now() };
+  fb().then(({ db, ref, set }) => set(ref(db, `liveMatches/${matchId}`), payload)).catch(() => {});
 }
 
 export function clearLiveScore(matchId) {
-  try {
-    remove(ref(db(), `liveMatches/${matchId}`)).catch(() => {});
-  } catch {}
+  fb().then(({ db, ref, remove }) => remove(ref(db, `liveMatches/${matchId}`))).catch(() => {});
 }
