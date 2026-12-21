@@ -60,4 +60,19 @@ describe("debel: serwis zawodników w tie-breaku", () => {
     // team1: 6 gemów serwisowych -> następny A1; team2: 6 -> następny B1
     expect(names).toEqual(["A1", "B1", "B1", "A2", "A2", "B2", "B2", "A1", "A1", "B1"]);
   });
+
+  it("super tie-break: kolejność obu par wskazana na ten set, rotacja 1-2-2-2", () => {
+    const rules = { ...rulesTb, finalSetSuperTiebreak: true };
+    const log = [...gamesLog(setSpec("team1", "team2", 6, 0)), ...gamesLog(setSpec("team2", "team1", 6, 0), "team1")];
+    const sc = computeScore(rules, log, "team1");
+    expect(sc.game.isSuperTiebreak).toBe(true);
+    const m = { ...base, rules, pointLog: log, serverOrderBySet: { 2: { team1: ["A2", "A1"], team2: ["B2", "B1"] } } };
+    const seq = [];
+    let cur = log;
+    for (let i = 0; i < 8; i++) {
+      seq.push(currentServerPlayerName({ ...m, pointLog: cur }, computeScore(rules, cur, "team1")));
+      cur = [...cur, { winner: i % 2 ? "team1" : "team2" }];
+    }
+    expect(seq).toEqual(["A2", "B2", "B2", "A1", "A1", "B1", "B1", "A2"]);
+  });
 });

@@ -274,7 +274,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     score.sets.length === 2 && score.setsWonA === 1 && score.setsWonB === 1 &&
     score.curSetGamesA === score.setStartGames && score.curSetGamesB === score.setStartGames && score.game?.a === "0" && score.game?.b === "0";
   const finalSetModal = needFinalSetChoice && (
-    <FinalSetModal superTb={!!rules.finalSetSuperTiebreak} superTo={rules.finalSetSuperTiebreakTo} onPick={handlePickFinalSet} />
+    <FinalSetModal superTb={!!rules.finalSetSuperTiebreak} superTo={rules.finalSetSuperTiebreakTo} onPick={handlePickFinalSet} onUndo={handleUndo} />
   );
 
   // Główny zawodnik ze strony startowej ma guzik po wybranej stronie.
@@ -358,11 +358,15 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   }
 
   // ── Debel: nowy set → każda para wskazuje serwującego na swój pierwszy gem ──
+  // Super tie-break: serwują na zmianę obie pary (1-2-2-2…), więc pytamy obie, zanim padnie pierwszy punkt.
+  // Przed pytaniem o serwującego decydującego seta wybieramy jego rodzaj (finalSetModal).
   const setIdxNow = score.sets.length;
   const gamesInSetNow = score.curSetGamesA + score.curSetGamesB - 2 * score.setStartGames;
-  if (match.isDoubles && setIdxNow >= 1 && score.server && !score.matchWinner && !score.game?.isTiebreak && gamesInSetNow <= 1 &&
-      currentGameHasNoPoints && !(match.serverOrderBySet?.[setIdxNow]?.[score.server])) {
-    const team = score.server;
+  const inSuperTb = !!score.game?.isSuperTiebreak;
+  const needsSetOrder = (team) => !(match.serverOrderBySet?.[setIdxNow]?.[team]);
+  const askTeam = !score.server ? null : needsSetOrder(score.server) ? score.server : inSuperTb && needsSetOrder(otherTeam(score.server)) ? otherTeam(score.server) : null;
+  if (match.isDoubles && setIdxNow >= 1 && askTeam && !score.matchWinner && !needFinalSetChoice && (!score.game?.isTiebreak || inSuperTb) && gamesInSetNow <= 1 && currentGameHasNoPoints) {
+    const team = askTeam;
     const names = (team === TEAM1 ? match.team1.names : match.team2.names) || [];
     const teamName = teamLabel(team, match.team1.names, match.team2.names, tr("common.player1"), tr("common.player2"));
     return (

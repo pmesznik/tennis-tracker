@@ -71,7 +71,7 @@ export function EditNamesModal({ names, onSave, onClose }) {
 
 // Po 1:1 w setach (mecz do dwóch wygranych setów): trzeci set pełny albo
 // super tie-break do 10. Okienko blokuje wpisywanie punktów, dopóki gracz nie wybierze.
-export function FinalSetModal({ superTb, superTo, onPick }) {
+export function FinalSetModal({ superTb, superTo, onPick, onUndo }) {
   const { t, styles } = useThemeCtx();
   const { t: tr } = useLang();
   const Option = ({ value, title, desc }) => (
@@ -90,6 +90,7 @@ export function FinalSetModal({ superTb, superTo, onPick }) {
       <div style={{ fontSize: 13, color: t.textSub, marginBottom: 14, lineHeight: 1.45 }}>{tr("tracker.finalSetHint")}</div>
       <Option value={false} title={tr("tracker.finalSetFull")} desc={tr("tracker.finalSetFullDesc")} />
       <Option value={true} title={tr("tracker.finalSetSuper", { n: superTo })} desc={tr("tracker.finalSetSuperDesc", { n: superTo })} />
+      <button onClick={onUndo} style={{ width: "100%", background: "none", border: "none", color: t.textSub, cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 650, padding: 10 }}>{tr("tracker.finalSetUndo")}</button>
     </Sheet>
   );
 }
