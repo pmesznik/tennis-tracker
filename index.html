@@ -9,6 +9,10 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Tennis Tracker</title>
     <style>
+      /* Cyfry tablicy wyniku: czcionka w aplikacji, żeby wyglądała tak samo bez internetu na korcie. */
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(/fonts/barlow-condensed-latin-600-normal.woff2) format('woff2'); }
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 800; font-display: swap; src: url(/fonts/barlow-condensed-latin-800-normal.woff2) format('woff2'); }
       /* Bezpieczne marginesy pod paski systemowe: najpierw wartość wstrzykiwana przez Capacitor
          (działa też na starszych WebView), potem natywne env(). */
       :root {

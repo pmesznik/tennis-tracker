@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { commentaryFor as cf, newState, speakNames, pickVoice, spokenDuration, viewerLang, speak, stopSpeaking } from "../share-site/commentator.js";
+import { commentaryFor as cf, newState, speakNames, pickVoice, spokenDuration, viewerLang, currentScore, speak, stopSpeaking } from "../share-site/commentator.js";
 
 const base = { v: 2, t1: ["Iga Kowalska"], t2: ["Alicja Nowak"], sets: ["0-0"], pts: [0, 0], gameA: 0, gameB: 0, server: "team1" };
 const commentaryFor = (p, c, st) => cf(p, c, st || newState(() => 0)); // rnd=0: zawsze pierwszy wariant
@@ -187,6 +187,31 @@ describe("komentator", () => {
     speak("Po stopie.", "pl");
     expect(spoken.at(-1)).toBe("Po stopie.");
     delete globalThis.window; delete globalThis.SpeechSynthesisUtterance;
+  });
+  it("mowa: gdy przeglądarka nie zgłosi końca zdania, komentator rusza dalej", () => {
+    vi.useFakeTimers();
+    const spoken = [];
+    globalThis.SpeechSynthesisUtterance = function (text) { this.text = text; };
+    globalThis.window = { speechSynthesis: { getVoices: () => [], speak: (u) => spoken.push(u.text), cancel: vi.fn() } };
+    stopSpeaking();
+    speak("Punkt: Iga. Równowaga.", "pl");
+    vi.advanceTimersByTime(4000); expect(spoken).toEqual(["Punkt: Iga."]);
+    vi.advanceTimersByTime(4000); expect(spoken).toEqual(["Punkt: Iga.", "Równowaga."]);
+    stopSpeaking();
+    vi.useRealTimers();
+    delete globalThis.window; delete globalThis.SpeechSynthesisUtterance;
+  });
+  it("włączenie w trakcie meczu: aktualny wynik", () => {
+    expect(currentScore(null)).toBe("");
+    expect(currentScore(at({ ns: 0 }))).toBe("");
+    const mid = at({ ns: 1, sets: ["6-3", "2-4"], pts: [40, 38], gameA: "30", gameB: "15", server: "team2" });
+    expect(currentScore(mid)).toBe("Iga prowadzi jeden zero w setach. Alicja prowadzi cztery dwa w gemach. Iga prowadzi trzydzieści piętnaście. Serwuje Alicja.");
+    expect(currentScore({ ...mid, gameA: "Ad", gameB: "40" }, "en")).toBe("Iga leads one love in sets. Alicja leads four two in games. Advantage, Iga. Alicja to serve.");
+    expect(currentScore({ ...mid, gameA: "0", gameB: "0", sets: ["6-3", "0-0"] })).toBe("Iga prowadzi jeden zero w setach. Serwuje Alicja.");
+    expect(currentScore({ ...mid, matchWinner: "team1", ns: 2, sets: ["6-3", "6-4"] })).toContain("Mecz wygrywa Iga.");
+  });
+  it("po drugim secie podaje wynik w setach", () => {
+    expect(commentaryFor(at({ sets: ["6-3", "4-5"], ns: 1 }), at({ sets: ["6-3", "4-6", "0-0"], ns: 2, pts: [0, 1] }))).toBe("Set: Alicja. Sześć cztery. Jeden jeden w setach. Przerwa między setami.");
   });
   it("debel: błąd serwisu i podwójny błąd ogłasza serwującego zawodnika, nie parę", () => {
     const d = { t1: ["Iga Kowalska", "Ewa Nowak"], t2: ["Alicja Nowak", "Ola Zet"], sn: "Ewa Nowak" };

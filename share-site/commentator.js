@@ -49,14 +49,14 @@ const PL = {
   dfrun3: ["{s} znowu podwójnie błądzi, to już kolejny z rzędu!", "Kolejny podwójny błąd z rzędu: {s}. Serwis się sypie."],
   dfrun2: ["Dwa podwójne błędy z rzędu: {s}.", "{s} po raz drugi z rzędu psuje oba serwisy."],
   dftot: ["{s} ma już {n} w tym meczu.", "{s}: już {n} w tym meczu."],
-  gemrun: ["{w} wygrywa już {g} z rzędu.", "Seria {g} z rzędu: {w}!", "{w} jest na fali: {g} z rzędu."],
-  ptrun: ["{w} zdobywa {p} z rzędu.", "Seria {p} z rzędu: {w}.", "{w} nie oddaje punktu: {p} z rzędu."],
+  gemrun: ["{w} wygrywa już {g} z rzędu.", "Już {g} z rzędu: {w}!", "{w} jest na fali: {g} z rzędu."],
+  ptrun: ["{w} zdobywa {p} z rzędu.", "Już {p} z rzędu: {w}.", "{w} nie oddaje punktu: {p} z rzędu."],
   mp: ["Piłka meczowa!", "Mamy piłkę meczową!"], mpn: ["Piłka meczowa: {n}!", "{n} ma piłkę meczową!"],
   sp: ["Piłka setowa!", "Jest piłka setowa!"], spn: ["Piłka setowa: {n}!", "{n} ma piłkę setową!"],
   bp: ["{r} ma break pointa!", "{r} ma szansę na przełamanie!"],
   setBreak: ["Przerwa między setami.", "Krótka przerwa po secie."], over: "Koniec meczu.",
   tb: ["Tie-break!", "Będzie tie-break."], chg: ["Zmiana stron.", "Zawodnicy zmieniają strony."],
-  lead: "{l} prowadzi {a} {b}.", tie: "{a} {a}.", gLead: "{l} prowadzi {a} {b} w gemach.", gTie: "{a} {a} w gemach.", setSc: "{a} {b}.",
+  lead: "{l} prowadzi {a} {b}.", tie: "{a} {a}.", gLead: "{l} prowadzi {a} {b} w gemach.", gTie: "{a} {a} w gemach.", sLead: "{l} prowadzi {a} {b} w setach.", sTie: "{a} {a} w setach.", serves: "Serwuje {s}.", setSc: "{a} {b}.",
   start: ["Mecz rozpoczyna {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."], startPl: ["Mecz rozpoczynają {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."],
   fin: "Gem, set i mecz!", win: "Mecz wygrywa {w}.", winPl: "Mecz wygrywają {w}.",
   setLine: "{o} set: {a} {b}.", took: "Mecz trwał {d}.",
@@ -93,7 +93,7 @@ const EN = {
   bp: ["Break point for {r}!", "{r} has a break point!"],
   setBreak: ["Set break.", "A short break between sets."], over: "The match is over.",
   tb: ["Tiebreak!", "We're going to a tiebreak."], chg: ["Change of ends.", "Players change ends."],
-  lead: "{l} leads {a} {b}.", tie: "{a} all.", gLead: "{l} leads {a} {b} in games.", gTie: "{a} all in games.", setSc: "{a} {b}.",
+  lead: "{l} leads {a} {b}.", tie: "{a} all.", gLead: "{l} leads {a} {b} in games.", gTie: "{a} all in games.", sLead: "{l} leads {a} {b} in sets.", sTie: "{a} all in sets.", serves: "{s} to serve.", setSc: "{a} {b}.",
   start: ["{w} serves first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."], startPl: ["{w} serve first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."],
   fin: "Game, set and match!", win: "{w} wins the match.", winPl: "{w} win the match.",
   setLine: "{o} set: {a} {b}.", took: "The match lasted {d}.",
@@ -150,12 +150,14 @@ const say = (st, P, key, o) => fill(pick(st, key, P[key]), o || {});
 
 // Wynik z imieniem prowadzącego (kto ma więcej, mówi się pierwszy), przy remisie bez imienia.
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
-function lead(P, a, b, n1, n2, game) {
+// kind: "" punkty, "g" gemy, "s" sety.
+function lead(P, a, b, n1, n2, kind) {
+  const T = { "": [P.lead, P.tie], g: [P.gLead, P.gTie], s: [P.sLead, P.sTie] }[kind];
   const w = (v) => P.game[v] ?? (Number.isInteger(+v) && +v < 20 ? P.num(+v) : v);
   const x = +a, y = +b;
   if (Number.isNaN(x) || Number.isNaN(y)) return ""; // np. "Ad": opisuje to osobny komunikat przewagi
-  if (x === y) return cap(fill(game ? P.gTie : P.tie, { a: w(a) }));
-  return fill(game ? P.gLead : P.lead, x > y ? { l: n1, a: w(a), b: w(b) } : { l: n2, a: w(b), b: w(a) });
+  if (x === y) return cap(fill(T[1], { a: w(a) }));
+  return fill(T[0], x > y ? { l: n1, a: w(a), b: w(b) } : { l: n2, a: w(b), b: w(a) });
 }
 
 const setDone = (x) => {
@@ -182,6 +184,28 @@ function finalSummary(cur, n1, n2, P, early) {
   });
   if (cur.dur != null) out.push(fill(P.took, { d: P.dur(cur.dur) }));
   return out;
+}
+
+// Wygrane sety obu stron (ns = liczba ukończonych; bieżący set jest w sets na końcu).
+const setsWon = (d) => (d.sets || []).slice(0, d.ns).reduce(([a, b], x) => {
+  const m = /^(\d+)-(\d+)/.exec(String(x));
+  return !m ? [a, b] : +m[1] > +m[2] ? [a + 1, b] : [a, b + 1];
+}, [0, 0]);
+
+/** Aktualny wynik dla kogoś, kto właśnie włączył komentatora: sety, gemy, punkty i kto serwuje. */
+export function currentScore(cur, lang = "pl") {
+  if (!cur || cur.v < 2) return "";
+  const P = PACK[lang] || EN, [n1, n2] = speakNames(cur.t1, cur.t2, lang), out = [];
+  if (cur.matchWinner) return finalSummary(cur, n1, n2, P, true).join(" ");
+  if (!pts(cur)) return "";
+  if (cur.ns > 0) out.push(lead(P, ...setsWon(cur), n1, n2, "s"));
+  const g = /^(\d+)-(\d+)/.exec(String((cur.sets || [])[cur.ns ?? cur.sets.length - 1]));
+  if (g && +g[1] + +g[2] > 0) out.push(lead(P, g[1], g[2], n1, n2, "g"));
+  if (cur.ss === "deuce") out.push(P.deuce[0]);
+  else if (cur.gameA === "Ad" || cur.gameB === "Ad") out.push(fill(P.adv[0], { a: cur.gameA === "Ad" ? n1 : n2 }));
+  else if (cur.gameA != null && +cur.gameA + +cur.gameB > 0) out.push(lead(P, cur.gameA, cur.gameB, n1, n2, ""));
+  if (cur.server) out.push(fill(P.serves, { s: serverSpoken(cur, cur.server, cur.server === "team2" ? n2 : n1) }));
+  return out.filter(Boolean).join(" ");
 }
 
 /** Tekst do przeczytania po nowym punkcie albo null (pierwsza migawka, brak nowego punktu, nieznany zwycięzca).
@@ -233,7 +257,8 @@ export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
     out.push(say(st, P, setEnded ? "set" : "gem", { w: winner }));
     const m = changed >= 0 ? /^(\d+)-(\d+)/.exec(String(cur.sets[changed])) : null;
     if (m && setEnded) { const [a, b] = wt === "team1" ? [m[1], m[2]] : [m[2], m[1]]; out.push(cap(fill(P.setSc, { a: P.num(+a), b: P.num(+b) }))); }
-    else if (m) out.push(lead(P, m[1], m[2], n1, n2, true));
+    else if (m) out.push(lead(P, m[1], m[2], n1, n2, "g"));
+    if (setEnded && cur.ns >= 2) out.push(lead(P, ...setsWon(cur), n1, n2, "s")); // po 1. secie to by było powtórzenie
     if (setEnded) out.push(say(st, P, "setBreak")); // aplikacja włącza pauzę po secie, tak jak przy zmianie stron
     else if (cur.ss === "tiebreak") out.push(say(st, P, "tb"));
     else if (cur.ss === "changeover") out.push(say(st, P, "chg"));
@@ -241,7 +266,7 @@ export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
     out.push(say(st, P, "pt", { w: winner }));
     if (cur.ss === "deuce") out.push(say(st, P, "deuce"));
     else if (cur.ss === "advantage") out.push(say(st, P, "adv", { a: nm(cur.sw) }));
-    else if (cur.gameA != null && cur.gameB != null) { const l = lead(P, cur.gameA, cur.gameB, n1, n2, false); if (l) out.push(l); }
+    else if (cur.gameA != null && cur.gameB != null) { const l = lead(P, cur.gameA, cur.gameB, n1, n2, ""); if (l) out.push(l); }
   }
 
   // Jedna uwaga naraz, od najciekawszej: obroniony break point, podwójne błędy, seria gemów, seria punktów.
@@ -281,7 +306,7 @@ export function pickVoice(voices, lang = "pl") {
 // Gdy narastają zaległości (szybkie punkty), najstarsze są pomijane, żeby komentarz nie spóźniał się za grą.
 // Komunikat jest czytany zdanie po zdaniu, bo Chrome potrafi urwać jedną długą wypowiedź po kilkunastu sekundach.
 const queue = [];
-let busy = false, gen = 0;
+let busy = false, gen = 0, current = null; // current: referencja chroni wypowiedź przed odśmieceniem (Chrome gubi wtedy onend)
 const MAX_QUEUE = 3;
 
 function utter(text, lang) {
@@ -301,8 +326,12 @@ function playNext() {
   const step = () => {
     if (my !== gen) return; // stopSpeaking() w międzyczasie
     if (i >= parts.length) { busy = false; playNext(); return; }
-    const u = utter(parts[i++], lang);
-    u.onend = u.onerror = step;
+    const u = current = utter(parts[i++], lang);
+    let done = false;
+    const next = () => { if (done) return; done = true; clearTimeout(guard); step(); };
+    // Przeglądarka czasem nie zgłasza końca zdania; bez tego komentator milczałby do odświeżenia strony.
+    const guard = setTimeout(() => { if (my === gen && !done) { done = true; window.speechSynthesis.cancel(); step(); } }, 5000 + u.text.length * 150);
+    u.onend = u.onerror = next;
     window.speechSynthesis.speak(u);
   };
   step();
@@ -322,6 +351,6 @@ export function stopSpeaking() {
 
 /** Napisy przycisku i powitanie, w języku komentatora. */
 export const UI = {
-  pl: { on: "🔊 Komentator: włączony", off: "🔇 Komentator: wyłączony", hello: "Komentator włączony." },
-  en: { on: "🔊 Commentator: on", off: "🔇 Commentator: off", hello: "Commentator on." },
+  pl: { on: "Komentator: włączony", off: "Komentator: wyłączony", hello: "Komentator włączony." },
+  en: { on: "Commentator: on", off: "Commentator: off", hello: "Commentator on." },
 };

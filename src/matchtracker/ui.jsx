@@ -4,7 +4,7 @@
 // trackera (duże przyciski akcji, karta, pasek górny).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useState, useEffect } from "react";
-import { useThemeCtx } from "../theme.js";
+import { useThemeCtx, onColor } from "../theme.js";
 import { useLang } from "../i18n.js";
 import { formatDuration } from "./time.js";
 
@@ -186,7 +186,7 @@ export function BigButton({ label, sub, onClick, color, textColor, tall = false,
       style={{
         width: "100%", minHeight: tall ? 160 : 84,
         background: disabled ? "#5b6472" : bg,
-        color: textColor || "#fff", border: "none", borderRadius: t.rCard,
+        color: textColor || onColor(disabled ? "#5b6472" : bg), border: "none", borderRadius: t.rCard,
         boxShadow: t.elev1,
         fontSize: 18, fontWeight: 700, fontFamily: "inherit",
         cursor: disabled ? "default" : "pointer",
@@ -255,7 +255,7 @@ export function ScoreTile({ value, size = "lg", serving = false, servingSide = "
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(255,255,255,0.06), transparent 55%)" }} />
         <span style={{
           position: "relative", zIndex: 1, color: t.accent, fontWeight: 800,
-          fontSize: big ? 32 : 18, lineHeight: 1, fontFamily: t.fontScore,
+          fontSize: big ? 44 : 24, lineHeight: 1, fontFamily: t.fontScore,
           textShadow: "0 1px 2px rgba(0,0,0,0.5)",
         }}>{value}</span>
       </div>

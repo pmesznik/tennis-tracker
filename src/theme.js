@@ -39,7 +39,7 @@ const NEUTRAL = {
   borderStrong: "rgba(155,172,216,0.32)",
   text: LUSTER_WHITE,
   textSub: "rgba(244,241,236,0.62)",
-  textMuted: "rgba(244,241,236,0.38)",
+  textMuted: "rgba(244,241,236,0.55)",
   inputBg: "rgba(155,172,216,0.12)",
   cardShadow: "none",
   scrollbar: "rgba(155,172,216,0.3)",
@@ -67,7 +67,7 @@ const CLAY = {
   borderStrong: "rgba(224,196,168,0.28)",
   text: LUSTER_WHITE,
   textSub: "rgba(255,241,230,0.62)",
-  textMuted: "rgba(255,241,230,0.38)",
+  textMuted: "rgba(255,241,230,0.55)",
   inputBg: "rgba(224,196,168,0.11)",
   cardShadow: "none",
   scrollbar: "rgba(224,196,168,0.28)",
@@ -93,7 +93,7 @@ const HARD = {
   borderStrong: "rgba(125,211,252,0.34)",
   text: LUSTER_WHITE,
   textSub: "rgba(230,244,255,0.65)",
-  textMuted: "rgba(230,244,255,0.4)",
+  textMuted: "rgba(230,244,255,0.55)",
   inputBg: "rgba(125,211,252,0.13)",
   cardShadow: "none",
   scrollbar: "rgba(125,211,252,0.3)",
@@ -119,7 +119,7 @@ const GRASS = {
   borderStrong: "rgba(190,242,100,0.32)",
   text: LUSTER_WHITE,
   textSub: "rgba(235,255,235,0.65)",
-  textMuted: "rgba(235,255,235,0.4)",
+  textMuted: "rgba(235,255,235,0.55)",
   inputBg: "rgba(190,242,100,0.12)",
   cardShadow: "none",
   scrollbar: "rgba(190,242,100,0.3)",
@@ -148,7 +148,7 @@ function modernTheme(key, o) {
     borderStrong: `rgba(${o.tint},0.26)`,
     text: o.text,
     textSub: `rgba(${o.textRgb},0.68)`,
-    textMuted: `rgba(${o.textRgb},0.42)`,
+    textMuted: `rgba(${o.textRgb},0.55)`,
     inputBg: `rgba(${o.tint},0.09)`,
     cardShadow: "none",
     scrollbar: `rgba(${o.tint},0.3)`,
@@ -170,7 +170,7 @@ const THEME_BY_SURFACE = { Ziemna: CLAY, Twarda: HARD, Trawa: GRASS };
 const FONT_UI = "system-ui, Roboto, 'Segoe UI', sans-serif";
 const FONT_SCORE = "'Barlow Condensed', 'Roboto Condensed', Roboto, sans-serif";
 // Biały napis na jasnym tle (np. beżowa ziemna) był nieczytelny: dobieramy kolor tekstu do jasności tła.
-function onColor(hex) {
+export function onColor(hex) {
   const n = parseInt(String(hex).replace("#", "").slice(0, 6), 16);
   const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
   return lum > 0.6 ? "#0A0A12" : "#fff";

@@ -249,7 +249,6 @@ export default function App() {
     return (
       <ThemeContext.Provider value={ctx}>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap');
           * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
           html, body { height: 100%; }
           body { font-family: ${t.fontUi}; color: ${t.text}; background: ${t.bg}; background-image: ${t.bgGradient}; background-attachment: fixed; background-size: cover; }
@@ -338,7 +337,6 @@ export default function App() {
     <ThemeContext.Provider value={ctx}>
       <LangContext.Provider value={langCtx}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { height: 100%; }
         body { font-family: ${t.fontUi}; color: ${t.text}; background: ${t.bg}; background-image: ${t.bgGradient}; background-attachment: fixed; background-size: cover; transition: background-color 0.4s ease; }
