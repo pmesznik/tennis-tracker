@@ -10,6 +10,10 @@
 <meta property="og:title" content="Tennis Tracker — wynik meczu" />
 <meta property="og:description" content="Zobacz wynik meczu zapisany w aplikacji Tennis Tracker." />
 <meta property="og:type" content="website" />
+<meta property="og:image" content="https://pmesznik.github.io/tennis-tracker/og.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
 <meta name="theme-color" content="#0A0A12" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
@@ -18,7 +22,7 @@
     --bgcolor:#111144;
     --bggrad:linear-gradient(165deg, #0c0c33 0%, #111144 38%, #1b2456 72%, #223382 100%);
     --accent:#f98513; --accent2:#ffab4d; --on:#0a0a12;
-    --text:#f4f1ec; --text-sub:rgba(244,241,236,0.62); --text-muted:rgba(244,241,236,0.38);
+    --text:#f4f1ec; --text-sub:rgba(244,241,236,0.62); --text-muted:rgba(244,241,236,0.58);
     --surface:rgba(155,172,216,0.08); --border:rgba(155,172,216,0.20);
     --score:'Barlow Condensed','Roboto Condensed',Roboto,sans-serif;
   }
@@ -47,6 +51,8 @@
     animation: pulse 1.6s ease-in-out infinite;
   }
   @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.55;} }
+  .live-badge::before{ content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .live-badge.paused::before{ width:7px; height:9px; border-radius:0; background:none; border:solid currentColor; border-width:0 2.5px; }
   .live-badge.paused{
     color:#f59e0b; background:rgba(245,158,11,0.15); border-color:rgba(245,158,11,0.45); animation:none;
   }
@@ -202,6 +208,29 @@
     .prow .nm{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.15; }
     .sc-right .stl{ min-width:0; }
   }
+  /* ---------- animacje zmian: tylko to, co się zmieniło ---------- */
+  .score-tile.chg{ animation:tileFlip .45s cubic-bezier(.2,.8,.2,1); transform-origin:center top; }
+  @keyframes tileFlip{ from{ transform:perspective(400px) rotateX(-88deg); opacity:.3; } to{ transform:none; opacity:1; } }
+  .ss span.chg{ animation:pop .6s cubic-bezier(.2,.8,.3,1); }
+  @keyframes pop{ 0%{ transform:scale(.4); opacity:.2; } 55%{ transform:scale(1.45); opacity:1; } 100%{ transform:none; } }
+  .prow{ border-radius:10px; }
+  .prow.hit{ animation:hit 1.4s ease-out; } .prow.a{ --pc:var(--ca); } .prow.b{ --pc:var(--cb); }
+  @keyframes hit{ 0%{ background:color-mix(in srgb, var(--pc) 38%, transparent); } 100%{ background:transparent; } }
+  .stl.chg{ animation:pop .5s cubic-bezier(.2,.8,.3,1); }
+  #say, #net{ position:fixed; left:50%; transform:translateX(-50%); z-index:10; width:max-content; max-width:min(92vw,560px); text-align:center; pointer-events:none; opacity:0; visibility:hidden; transition:opacity .3s, visibility .3s; }
+  #say.on, #net.on{ opacity:1; visibility:visible; }
+  #say{ bottom:calc(18px + env(safe-area-inset-bottom,0px)); padding:11px 18px; border-radius:18px; font-size:15px; font-weight:650; color:#fff; background:rgba(10,10,18,.92); border:1px solid var(--accent); box-shadow:0 8px 28px rgba(0,0,0,.45); }
+  #net{ top:calc(10px + env(safe-area-inset-top,0px)); padding:7px 14px; border-radius:999px; font-size:13px; font-weight:700; color:#0a0a12; background:#f0a93a; }
+  #cmt[aria-pressed="true"]{ color:var(--on) !important; background:var(--accent) !important; border-color:var(--accent) !important; font-weight:700 !important; }
+  #cmt svg{ vertical-align:-3px; margin-right:6px; }
+  .confetti{ position:fixed; top:-20px; z-index:9; width:9px; height:14px; border-radius:2px; pointer-events:none; }
+  @media (min-width:900px){
+    .sc .gamet{ margin:0 18px; }
+    .v2.over{ grid-template-areas:"score score score" "flow flow stats"; }
+    .v2.over .sc{ grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); }
+    .v2.over .b-flow{ display:flex; flex-direction:column; } .v2.over .b-flow svg{ flex:1; }
+  }
+  @media (prefers-reduced-motion:reduce){ *, *::before, *::after{ animation:none !important; transition:none !important; } }
   .legend span{ min-width:0; max-width:48%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 </style>
 </head>
@@ -211,10 +240,12 @@
   <button id="cmt" type="button" hidden aria-pressed="false" style="display:none;margin:0 0 8px;padding:6px 12px;border-radius:999px;border:1px solid var(--text-muted);background:transparent;color:var(--text-muted);font:inherit;font-size:13px;cursor:pointer"></button>
   <div id="content"><div class="error">Wczytywanie…</div></div>
 </div>
+<div id="net" role="status">Brak połączenia, wynik może być nieaktualny</div>
+<div id="say" role="status" aria-live="polite"></div>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-  import { commentaryFor, newState, speak, stopSpeaking, viewerLang, UI } from "./commentator.js";
+  import { commentaryFor, currentScore, newState, speak, stopSpeaking, viewerLang, UI } from "./commentator.js";
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyDgjd3EhID7KR-krrNNXx3Uv5yny9LkCsE",
@@ -241,17 +272,17 @@
     return {
       bg: o.bg,
       grad: "radial-gradient(120% 60% at 0% 0%, rgba(" + o.glow + ",0.26) 0%, transparent 55%), radial-gradient(90% 50% at 100% 100%, rgba(" + o.glow2 + ",0.10) 0%, transparent 60%)",
-      text: o.text, sub: "rgba(" + o.textRgb + ",0.68)", muted: "rgba(" + o.textRgb + ",0.42)",
+      text: o.text, sub: "rgba(" + o.textRgb + ",0.68)", muted: "rgba(" + o.textRgb + ",0.58)",
       surface: "rgba(" + o.tint + ",0.07)", border: "rgba(" + o.tint + ",0.14)",
       accent: o.accent, accent2: o.accent2, on: "#0A0A12",
     };
   }
   const PALETTES = {
     classic: {
-      neutral: { bg: "#111144", grad: "radial-gradient(circle at 12% -10%, rgba(155,172,216,0.22) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(249,133,19,0.16) 0%, transparent 46%), linear-gradient(165deg, #0c0c33 0%, #111144 38%, #1b2456 72%, #223382 100%)", text: "#F4F1EC", sub: "rgba(244,241,236,0.62)", muted: "rgba(244,241,236,0.38)", surface: "rgba(155,172,216,0.08)", border: "rgba(155,172,216,0.20)", accent: "#F98513", accent2: "#ffab4d", on: "#0A0A12" },
-      Ziemna: { bg: "#241812", grad: "radial-gradient(circle at 12% -10%, rgba(224,196,168,0.14) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(165,97,63,0.20) 0%, transparent 48%), linear-gradient(165deg, #201510 0%, #33231a 35%, #533626 72%, #714632 100%)", text: "#F4F1EC", sub: "rgba(255,241,230,0.62)", muted: "rgba(255,241,230,0.38)", surface: "rgba(224,196,168,0.08)", border: "rgba(224,196,168,0.18)", accent: "#e8813f", accent2: "#f5b877", on: "#0A0A12" },
-      Twarda: { bg: "#071b33", grad: "radial-gradient(circle at 12% -10%, rgba(125,211,252,0.22) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(56,189,248,0.20) 0%, transparent 48%), linear-gradient(165deg, #050f24 0%, #0d1f45 35%, #1a3a75 72%, #2456a8 100%)", text: "#F4F1EC", sub: "rgba(230,244,255,0.65)", muted: "rgba(230,244,255,0.4)", surface: "rgba(155,172,216,0.09)", border: "rgba(125,211,252,0.22)", accent: "#38bdf8", accent2: "#7dd3fc", on: "#0A0A12" },
-      Trawa: { bg: "#06210f", grad: "radial-gradient(circle at 12% -10%, rgba(190,242,100,0.20) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(34,139,34,0.26) 0%, transparent 48%), linear-gradient(165deg, #04170c 0%, #0c2a17 35%, #1f5030 72%, #2f7d4f 100%)", text: "#F4F1EC", sub: "rgba(235,255,235,0.65)", muted: "rgba(235,255,235,0.4)", surface: "rgba(190,242,100,0.08)", border: "rgba(190,242,100,0.20)", accent: "#4ade80", accent2: "#bef264", on: "#0A0A12" },
+      neutral: { bg: "#111144", grad: "radial-gradient(circle at 12% -10%, rgba(155,172,216,0.22) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(249,133,19,0.16) 0%, transparent 46%), linear-gradient(165deg, #0c0c33 0%, #111144 38%, #1b2456 72%, #223382 100%)", text: "#F4F1EC", sub: "rgba(244,241,236,0.62)", muted: "rgba(244,241,236,0.58)", surface: "rgba(155,172,216,0.08)", border: "rgba(155,172,216,0.20)", accent: "#F98513", accent2: "#ffab4d", on: "#0A0A12" },
+      Ziemna: { bg: "#241812", grad: "radial-gradient(circle at 12% -10%, rgba(224,196,168,0.14) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(165,97,63,0.20) 0%, transparent 48%), linear-gradient(165deg, #201510 0%, #33231a 35%, #533626 72%, #714632 100%)", text: "#F4F1EC", sub: "rgba(255,241,230,0.62)", muted: "rgba(255,241,230,0.58)", surface: "rgba(224,196,168,0.08)", border: "rgba(224,196,168,0.18)", accent: "#e8813f", accent2: "#f5b877", on: "#0A0A12" },
+      Twarda: { bg: "#071b33", grad: "radial-gradient(circle at 12% -10%, rgba(125,211,252,0.22) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(56,189,248,0.20) 0%, transparent 48%), linear-gradient(165deg, #050f24 0%, #0d1f45 35%, #1a3a75 72%, #2456a8 100%)", text: "#F4F1EC", sub: "rgba(230,244,255,0.65)", muted: "rgba(230,244,255,0.58)", surface: "rgba(155,172,216,0.09)", border: "rgba(125,211,252,0.22)", accent: "#38bdf8", accent2: "#7dd3fc", on: "#0A0A12" },
+      Trawa: { bg: "#06210f", grad: "radial-gradient(circle at 12% -10%, rgba(190,242,100,0.20) 0%, transparent 42%), radial-gradient(circle at 100% 105%, rgba(34,139,34,0.26) 0%, transparent 48%), linear-gradient(165deg, #04170c 0%, #0c2a17 35%, #1f5030 72%, #2f7d4f 100%)", text: "#F4F1EC", sub: "rgba(235,255,235,0.65)", muted: "rgba(235,255,235,0.58)", surface: "rgba(190,242,100,0.08)", border: "rgba(190,242,100,0.20)", accent: "#4ade80", accent2: "#bef264", on: "#0A0A12" },
     },
     modern: {
       neutral: modernPal({ bg: "#0A0A12", accent: "#FF3D81", accent2: "#C6FF00", glow: "255,31,107", glow2: "198,255,0", tint: "255,255,255", text: "#F4F4FA", textRgb: "244,244,250" }),
@@ -290,6 +321,9 @@
   // Ta sama piłeczka (logo D, kula z kropek) co TennisBall w aplikacji — spójny wygląd zamiast
   // emoji 🎾, które różnie renderuje się na różnych systemach.
   const BALL_SVG = "<svg width=\"22\" height=\"22\" viewBox=\"0 0 256 256\" aria-hidden=\"true\"><g fill=\"#C6FF00\"><circle cx=\"97\" cy=\"20.61\" r=\"8.0\"/><circle cx=\"128\" cy=\"20.61\" r=\"8.5\"/><circle cx=\"159\" cy=\"20.61\" r=\"8.0\"/><circle cx=\"50.5\" cy=\"47.46\" r=\"8.0\"/><circle cx=\"81.5\" cy=\"47.46\" r=\"9.8\"/><circle cx=\"112.5\" cy=\"47.46\" r=\"10.7\"/><circle cx=\"143.5\" cy=\"47.46\" r=\"10.7\"/><circle cx=\"174.5\" cy=\"47.46\" r=\"9.8\"/><circle cx=\"205.5\" cy=\"47.46\" r=\"8.0\"/><circle cx=\"35\" cy=\"74.31\" r=\"8.5\"/><circle cx=\"97\" cy=\"74.31\" r=\"12.0\"/><circle cx=\"128\" cy=\"74.31\" r=\"12.5\"/><circle cx=\"159\" cy=\"74.31\" r=\"12.0\"/><circle cx=\"221\" cy=\"74.31\" r=\"8.5\"/><circle cx=\"19.5\" cy=\"101.15\" r=\"8.0\"/><circle cx=\"50.5\" cy=\"101.15\" r=\"10.7\"/><circle cx=\"112.5\" cy=\"101.15\" r=\"13.4\"/><circle cx=\"143.5\" cy=\"101.15\" r=\"13.4\"/><circle cx=\"205.5\" cy=\"101.15\" r=\"10.7\"/><circle cx=\"236.5\" cy=\"101.15\" r=\"8.0\"/><circle cx=\"35\" cy=\"128\" r=\"9.8\"/><circle cx=\"66\" cy=\"128\" r=\"12.0\"/><circle cx=\"97\" cy=\"128\" r=\"13.4\"/><circle cx=\"128\" cy=\"128\" r=\"13.8\"/><circle cx=\"159\" cy=\"128\" r=\"13.4\"/><circle cx=\"190\" cy=\"128\" r=\"12.0\"/><circle cx=\"221\" cy=\"128\" r=\"9.8\"/><circle cx=\"19.5\" cy=\"154.85\" r=\"8.0\"/><circle cx=\"50.5\" cy=\"154.85\" r=\"10.7\"/><circle cx=\"112.5\" cy=\"154.85\" r=\"13.4\"/><circle cx=\"143.5\" cy=\"154.85\" r=\"13.4\"/><circle cx=\"205.5\" cy=\"154.85\" r=\"10.7\"/><circle cx=\"236.5\" cy=\"154.85\" r=\"8.0\"/><circle cx=\"35\" cy=\"181.69\" r=\"8.5\"/><circle cx=\"97\" cy=\"181.69\" r=\"12.0\"/><circle cx=\"128\" cy=\"181.69\" r=\"12.5\"/><circle cx=\"159\" cy=\"181.69\" r=\"12.0\"/><circle cx=\"221\" cy=\"181.69\" r=\"8.5\"/><circle cx=\"50.5\" cy=\"208.54\" r=\"8.0\"/><circle cx=\"81.5\" cy=\"208.54\" r=\"9.8\"/><circle cx=\"112.5\" cy=\"208.54\" r=\"10.7\"/><circle cx=\"143.5\" cy=\"208.54\" r=\"10.7\"/><circle cx=\"174.5\" cy=\"208.54\" r=\"9.8\"/><circle cx=\"205.5\" cy=\"208.54\" r=\"8.0\"/><circle cx=\"97\" cy=\"235.39\" r=\"8.0\"/><circle cx=\"128\" cy=\"235.39\" r=\"8.5\"/><circle cx=\"159\" cy=\"235.39\" r=\"8.0\"/></g></svg>";
+
+  // Puchar: ta sama ikona co w aplikacji (ui.jsx), zamiast emoji zależnego od systemu.
+  const TROPHY = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-3px" aria-hidden="true"><path d="M19 5h-2V3H7v2H5a2 2 0 0 0-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.95V19H7v2h10v-2h-4v-3.1c1.63-.32 2.98-1.45 3.61-2.95C19.08 12.63 21 10.55 21 8V7a2 2 0 0 0-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>';
 
   // Wiersz porównania z paskiem proporcji (A = kolor akcentu, B = drugi kolor).
   function barRow(label, a, b, aText, bText) {
@@ -344,19 +378,50 @@
   // Komentator głosowy: domyślnie wyłączony przy każdym wejściu. Włączenie kliknięciem
   // spełnia wymóg przeglądarek, że dźwięk startuje po geście użytkownika.
   const CMT = { on: false, st: newState(), lang: viewerLang() }; // język z systemu widza: pl albo en
+  const SPEAKER = ["M4.3 3 3 4.3 7.7 9H3v6h4l5 5v-6.7l4.3 4.2a7 7 0 0 1-2.3 1.2v2.1a9 9 0 0 0 3.7-1.8l2 2L21 19.7zM12 4 9.9 6.1 12 8.2zm4.5 8A4.5 4.5 0 0 0 14 8v2.2l2.5 2.5zm2.5 0c0 .9-.2 1.8-.5 2.6l1.5 1.5a9 9 0 0 0-6-12.9v2.1a7 7 0 0 1 5 6.7z", "M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"]
+    .map((d) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>');
   function setupCommentator() {
     const b = $id("cmt");
     if (!window.speechSynthesis) return;
-    const paint = () => { b.textContent = UI[CMT.lang][CMT.on ? "on" : "off"]; b.setAttribute("aria-pressed", CMT.on); };
+    const paint = () => { b.innerHTML = SPEAKER[+CMT.on] + UI[CMT.lang][CMT.on ? "on" : "off"]; $id("say").setAttribute("aria-live", CMT.on ? "off" : "polite"); // bez podwójnego czytania
+      b.setAttribute("aria-pressed", CMT.on); };
     b.hidden = false; b.style.display = "";
     b.onclick = () => {
       CMT.on = !CMT.on;
-      if (CMT.on) speak(UI[CMT.lang].hello, CMT.lang); else stopSpeaking();
+      if (CMT.on) speak(UI[CMT.lang].hello + " " + currentScore(LIVE.data, CMT.lang), CMT.lang); else stopSpeaking();
       paint();
     };
     paint();
   }
-  const pad2 = (n) => String(n).padStart(2, "0");
+
+  // Napis z tym, co właśnie się stało (treść komentatora): także dla widzów bez dźwięku.
+  let sayTimer;
+  function caption(text) {
+    if (!text) return;
+    const e = $id("say");
+    e.textContent = text; e.classList.add("on");
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => e.classList.remove("on"), 2500 + text.length * 60);
+  }
+
+  // Ekran widza nie gaśnie w trakcie meczu (przeglądarka sama zdejmuje blokadę, gdy karta jest ukryta).
+  let wake = null;
+  async function keepAwake() {
+    if (document.visibilityState !== "visible" || LIVE.data?.matchWinner) return;
+    try { wake = await navigator.wakeLock?.request("screen"); } catch { /* np. oszczędzanie baterii */ }
+  }
+
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const colors = ["var(--ca)", "var(--cb)", "#C6FF00", "#fff"];
+    for (let i = 0; i < 60; i++) {
+      const e = document.createElement("i");
+      e.className = "confetti"; e.style.left = Math.random() * 100 + "vw"; e.style.background = colors[i % 4];
+      document.body.append(e);
+      e.animate([{ transform: "none" }, { transform: "translate(" + (Math.random() * 160 - 80) + "px,105vh) rotate(" + (Math.random() * 1400 - 700) + "deg)" }],
+        { duration: 2200 + Math.random() * 1800, delay: Math.random() * 700, easing: "cubic-bezier(.3,.2,.7,1)", fill: "both" }).onfinish = () => e.remove();
+    }
+  }
 
   function setClock(el, ms, tone) {
     if (!el) return;
@@ -488,27 +553,37 @@
     applyTheme(data.pal, surface);
     const winner = data.matchWinner || null;
     const isPaused = !!(data.paused && !winner);
-    const said = commentaryFor(LIVE.data, data, CMT.st, CMT.lang); // zawsze, żeby serie liczyły się też przy wyciszeniu
+    const prev = LIVE.data;
+    // Przerysowanie nie może przenosić widza na pierwszy ekran ani na koniec wykresu, który właśnie ogląda.
+    const paneX = $id("v2")?.scrollLeft || 0;
+    const chartX = [...document.querySelectorAll(".hscroll")].map((e) => (e.scrollLeft + e.clientWidth < e.scrollWidth - 8 ? e.scrollLeft : null));
+    const said = commentaryFor(prev, data, CMT.st, CMT.lang); // zawsze, żeby serie liczyły się też przy wyciszeniu
     if (CMT.on) speak(said, CMT.lang);
-    LIVE.data = data; LIVE.recvAt = Date.now(); LIVE.names = [t1, t2];
+    caption(said);
+    // Kto wchodzi w trakcie punktu, dostaje migawkę sprzed chwili: zegary doliczają jej wiek.
+    LIVE.data = data; LIVE.recvAt = prev || !data.ts ? Date.now() : Math.min(Date.now(), data.ts); LIVE.names = [t1, t2];
 
     const parsed = sets.map((x) => { const m = /^(\d+)-(\d+)/.exec(String(x)); return m ? [Number(m[1]), Number(m[2])] : null; });
+    const chg = (was, is) => (prev && String(was) !== String(is) ? " chg" : "");
+    const wasSet = (i, side) => (/^(\d+)-(\d+)/.exec(String(prev?.sets?.[i] ?? "0-0")) || [])[side + 1];
+    const hit = (side) => (prev?.pts && data.pts && data.pts[side] > prev.pts[side] ? " hit" : "");
     const setCells = (side) => parsed.map((pr, i) => pr
-      ? '<span class="' + ((side === 0 ? pr[0] > pr[1] : pr[1] > pr[0]) ? "w" : "") + '">' + pr[side] + "</span>"
+      ? '<span class="' + ((side === 0 ? pr[0] > pr[1] : pr[1] > pr[0]) ? "w" : "") + chg(wasSet(i, side), pr[side]) + '">' + pr[side] + "</span>"
       : (side === 0 ? "<span>" + esc(sets[i]) + "</span>" : "")).join("");
     const ball = (who) => (!winner && data.server === who ? '<span class="name-ball">' + BALL_SVG + "</span>" : "");
-    const tile = (cls, v, who) => '<div class="game-wrap ' + cls + '">' + (!winner && data.server === who ? '<span class="serve-ball ' + (who === "team1" ? "left" : "right") + '">' + BALL_SVG + "</span>" : "") +
-      '<div class="score-tile"><span>' + esc(v) + "</span></div></div>";
+    const tile = (was, v, who) => '<div class="game-wrap">' + (!winner && data.server === who ? '<span class="serve-ball ' + (who === "team1" ? "left" : "right") + '">' + BALL_SVG + "</span>" : "") +
+      '<div class="score-tile' + chg(was, v) + '"><span>' + esc(v) + "</span></div></div>";
     const hasGame = !winner && (data.gameA != null || data.gameB != null);
     const clocks = data.ms != null && !winner
       ? '<div class="clocks">' + (data.tm != null ? '<div class="clk accent" id="clkT"><span class="clk-l">CAŁY MECZ</span><span class="clk-chip"><span class="clk-t"></span></span></div>' : "") +
         '<div class="clk accent" id="clkM"><span class="clk-l">' + (data.tm != null ? "GRA" : "MECZ") + '</span><span class="clk-chip"><span class="clk-t"></span></span></div>' +
         (data.ps != null ? '<div class="clk muted" id="clkP"><span class="clk-l">PUNKT</span><span class="clk-chip"><span class="clk-t"></span></span></div>' : "") + "</div>"
+      : winner && data.dur != null ? '<div class="clocks"><div class="clk muted"><span class="clk-l">CZAS MECZU</span><span class="clk-chip"><span class="clk-t">' + formatDur(data.dur) + "</span></span></div></div>"
       : "";
     const [stKey, stTxt] = statusText(data, t1, t2);
     const status = winner
-      ? '<div class="stl k-won" id="stl"><small>ZWYCIĘZCA:</small>' + esc(winner === "team1" ? t1 : t2) + "</div>"
-      : '<div class="stl k-' + stKey + '" id="stl">' + esc(stTxt) + "</div>";
+      ? '<div class="stl k-won' + chg(prev?.matchWinner, winner) + '" id="stl"><small>ZWYCIĘZCA:</small>' + esc(winner === "team1" ? t1 : t2) + "</div>"
+      : '<div class="stl k-' + stKey + (prev && $id("stl")?.textContent !== stTxt ? " chg" : "") + '" id="stl">' + esc(stTxt) + "</div>";
     const redBall = isPaused || (!winner && data.ss === "changeover");
     const meta = [];
     if (data.d) meta.push(esc(data.d));
@@ -521,17 +596,17 @@
       (hasStats ? STAT_LABELS.filter(([key]) => key in data.st1).map(([key, label]) => statRow2(label, data.st1[key] ?? 0, data.st2[key] ?? 0)).join("") : "");
 
     const flow = flowSvg2(data.fl);
-    const gameBox = '<div class="box b-game"><h3>Punkty w gemie</h3>' + gameSvg(data.gp, data.tb, t1, t2) + '<div class="hint">Wygrany punkt przenosi linię na stronę zawodnika. Płaski odcinek to seria punktów.</div></div>';
-    const setBox = '<div class="box b-set"><h3>Punkty w secie</h3><div class="legend" style="margin:0 0 4px"><span class="la">▲ ' + esc(t1) + '</span><span style="flex:1"></span><span class="lb">▼ ' + esc(t2) + "</span></div>" + setSvg(data.sp) + '<div class="hint">Każdy punkt to kropka, kreski dzielą gemy (numer u góry). Przesuń w bok, żeby zobaczyć cały set.</div></div>';
+    const gameBox = winner ? "" : '<div class="box b-game"><h3>Punkty w gemie</h3>' + gameSvg(data.gp, data.tb, t1, t2) + '<div class="hint">Wygrany punkt przenosi linię na stronę zawodnika. Płaski odcinek to seria punktów.</div></div>';
+    const setBox = winner ? "" : '<div class="box b-set"><h3>Punkty w secie</h3><div class="legend" style="margin:0 0 4px"><span class="la">▲ ' + esc(t1) + '</span><span style="flex:1"></span><span class="lb">▼ ' + esc(t2) + "</span></div>" + setSvg(data.sp) + '<div class="hint">Każdy punkt to kropka, kreski dzielą gemy (numer u góry). Przesuń w bok, żeby zobaczyć cały set.</div></div>';
     content.innerHTML =
-      '<div class="v2top"><div>' + (isPaused ? '<div class="live-badge paused" style="margin:0">⏸ PAUZA</div>' : winner ? '<div class="pro-badge" style="margin:0">KONIEC</div>' : '<div class="live-badge" style="margin:0">🔴 NA ŻYWO</div>') +
+      '<div class="v2top"><div>' + (isPaused ? '<div class="live-badge paused" style="margin:0">PAUZA</div>' : winner ? '<div class="pro-badge" style="margin:0">KONIEC</div>' : '<div class="live-badge" style="margin:0">NA ŻYWO</div>') +
       '</div><div class="meta">' + meta.join(" &nbsp;·&nbsp; ") + "</div></div>" +
-      '<div class="v2" id="v2">' +
+      '<div class="v2' + (winner ? " over" : "") + '" id="v2">' +
       '<section class="pane p-score"><div class="box"><div class="sc' + (redBall ? ' redball' : '') + '">' +
       '<div class="sc-names">' +
-      '<div class="prow a"><span class="bar-s"></span><span class="nm">' + (winner === "team1" ? "🏆 " : "") + esc(t1) + ball("team1") + '</span><span class="ss">' + setCells(0) + "</span></div>" +
-      '<div class="prow b"><span class="bar-s"></span><span class="nm">' + (winner === "team2" ? "🏆 " : "") + esc(t2) + ball("team2") + '</span><span class="ss">' + setCells(1) + "</span></div></div>" +
-      (hasGame ? '<div class="gamet"><div class="ta">' + tile("", data.gameA, "team1") + '</div><span class="colon" style="color:var(--text-muted);font-size:22px;font-weight:800">:</span><div class="tb">' + tile("", data.gameB, "team2") + "</div></div>" : "") +
+      '<div class="prow a' + hit(0) + '"><span class="bar-s"></span><span class="nm">' + (winner === "team1" ? TROPHY + " " : "") + esc(t1) + ball("team1") + '</span><span class="ss">' + setCells(0) + "</span></div>" +
+      '<div class="prow b' + hit(1) + '"><span class="bar-s"></span><span class="nm">' + (winner === "team2" ? TROPHY + " " : "") + esc(t2) + ball("team2") + '</span><span class="ss">' + setCells(1) + "</span></div></div>" +
+      (hasGame ? '<div class="gamet"><div class="ta">' + tile(prev?.gameA, data.gameA, "team1") + '</div><span class="colon" style="color:var(--text-muted);font-size:22px;font-weight:800">:</span><div class="tb">' + tile(prev?.gameB, data.gameB, "team2") + "</div></div>" : "") +
       '<div class="sc-right">' + status + clocks + '</div>' + '</div></div><div class="mob-only">' + gameBox + setBox + "</div></section>" +
       '<section class="pane p-stats"><div class="box"><h3>Statystyki</h3>' +
       '<div class="legend"><span class="la">' + esc(t1) + '</span><span style="flex:1"></span><span class="lb">' + esc(t2) + "</span></div>" +
@@ -546,12 +621,18 @@
     // Kolejność ekranów na telefonie: wynik, statystyki, wykresy (siatka na komputerze ustawia je sama).
     const v2 = $id("v2"), dots = $id("dots");
     if (v2 && dots) {
-      v2.addEventListener("scroll", () => {
+      const mark = () => {
         const i = Math.round(v2.scrollLeft / Math.max(1, v2.clientWidth));
         dots.querySelectorAll("i").forEach((d, k) => d.classList.toggle("on", k === i));
-      }, { passive: true });
+      };
+      v2.addEventListener("scroll", mark, { passive: true });
+      v2.scrollLeft = paneX;
+      mark();
     }
-    document.querySelectorAll(".hscroll").forEach((e) => { e.scrollLeft = e.scrollWidth; });
+    document.querySelectorAll(".hscroll").forEach((e, i) => { e.scrollLeft = chartX[i] ?? e.scrollWidth; });
+    // Pulsowanie i piłeczka nie zaczynają od nowa przy każdym przerysowaniu: wspólna faza dla całej strony.
+    content.getAnimations?.({ subtree: true }).forEach((a) => { if (a.effect.getTiming().iterations === Infinity) a.startTime = 0; });
+    if (winner) { wake?.release(); wake = null; if (prev && !prev.matchWinner) confetti(); }
     tickClocks();
     if (!LIVE.timer) LIVE.timer = setInterval(tickClocks, 1000);
     fitWide();
@@ -592,8 +673,8 @@
     const isPaused = !!(opts.live && data.paused && !winner);
     const p1Class = winner === "team1" ? "winner" : "";
     const p2Class = winner === "team2" ? "winner" : "";
-    const trophy1 = winner === "team1" ? '<span class="trophy">🏆</span>' : "";
-    const trophy2 = winner === "team2" ? '<span class="trophy">🏆</span>' : "";
+    const trophy1 = winner === "team1" ? '<span class="trophy">' + TROPHY + "</span>" : "";
+    const trophy2 = winner === "team2" ? '<span class="trophy">' + TROPHY + "</span>" : "";
     const ball1 = !winner && data.server === "team1" ? '<span class="name-ball">' + BALL_SVG + "</span>" : "";
     const ball2 = !winner && data.server === "team2" ? '<span class="name-ball">' + BALL_SVG + "</span>" : "";
 
@@ -613,7 +694,7 @@
     if (surface) metaParts.push('<span class="dot"></span>' + esc(surface));
 
     content.innerHTML =
-      (opts.live ? (isPaused ? '<div class="live-badge paused">⏸ PAUZA</div>' : '<div class="live-badge">🔴 NA ŻYWO</div>') : "") +
+      (opts.live ? (isPaused ? '<div class="live-badge paused">PAUZA</div>' : '<div class="live-badge">NA ŻYWO</div>') : "") +
       '<div class="players ' + p1Class + '">' + trophy1 + esc(t1) + ball1 + "</div>" +
       '<div class="vs">vs.</div>' +
       '<div class="players ' + p2Class + '">' + trophy2 + esc(t2) + ball2 + "</div>" +
@@ -642,8 +723,8 @@
     const winner = data.w || null;
     const p1Class = winner === "team1" ? "winner" : "";
     const p2Class = winner === "team2" ? "winner" : "";
-    const trophy1 = winner === "team1" ? '<span class="trophy">🏆</span>' : "";
-    const trophy2 = winner === "team2" ? '<span class="trophy">🏆</span>' : "";
+    const trophy1 = winner === "team1" ? '<span class="trophy">' + TROPHY + "</span>" : "";
+    const trophy2 = winner === "team2" ? '<span class="trophy">' + TROPHY + "</span>" : "";
 
     const metaParts = [];
     if (data.d) metaParts.push('<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-right:5px"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>' + esc(data.d));
@@ -747,6 +828,14 @@
       setupCommentator();
       const app = initializeApp(FIREBASE_CONFIG);
       const database = getDatabase(app);
+      keepAwake();
+      document.addEventListener("visibilitychange", keepAwake);
+      let netTimer;
+      onValue(ref(database, ".info/connected"), (s) => {
+        clearTimeout(netTimer);
+        if (s.val()) $id("net").classList.remove("on");
+        else netTimer = setTimeout(() => $id("net").classList.toggle("on", !LIVE.data?.matchWinner), 4000); // krótkie zerwania pomijamy
+      });
       onValue(
         ref(database, "liveMatches/" + liveId),
         (snapshot) => renderMatch(snapshot.val(), { live: true }),

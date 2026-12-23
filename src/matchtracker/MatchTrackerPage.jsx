@@ -67,6 +67,22 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     return () => clearInterval(id);
   }, [match?.status]);
 
+  // Ekran nie gaśnie w trakcie meczu. System zdejmuje blokadę po ukryciu aplikacji, więc po powrocie prosimy o nią znowu.
+  useEffect(() => {
+    if (match?.status !== "in_progress") return;
+    let lock = null, off = false;
+    const ask = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const l = await navigator.wakeLock?.request("screen");
+        if (off) l?.release(); else lock = l;
+      } catch { /* np. oszczędzanie baterii */ }
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => { off = true; document.removeEventListener("visibilitychange", ask); lock?.release(); };
+  }, [match?.status]);
+
   if (!match) {
     return (
       <FullScreen>
@@ -183,6 +199,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     // Zmiana stron i koniec seta (przerwa między setami): pauza włącza się sama (czas całkowity płynie dalej).
     const next = computeScore(rules, log, match.initialServer || TEAM1, match.startedAt);
     const brk = isChangeover(next, true) || (next.sets.length > score.sets.length && !next.matchWinner);
+    navigator.vibrate?.(next.completedGames > score.completedGames ? [40, 60, 40] : 25); // potwierdzenie bez patrzenia: punkt krótko, gem podwójnie
     persist(log, brk ? { pausedAt: Date.now() } : {});
   };
 
@@ -445,7 +462,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
               <span key={i} style={{ minWidth: 22, textAlign: "center", fontSize: 14, color: t.textMuted }}>{cols[rowIdx]}</span>
             ))}
             <span style={{
-              width: 26, textAlign: "center", fontSize: 16, fontWeight: 800,
+              width: 26, textAlign: "center", fontSize: 24, lineHeight: 1, fontWeight: 800, fontFamily: t.fontScore,
               color: t.danger,
             }}>{rowIdx === 0 ? score.curSetGamesA : score.curSetGamesB}</span>
           </div>
