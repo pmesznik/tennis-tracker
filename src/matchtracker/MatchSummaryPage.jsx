@@ -140,8 +140,10 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
     shareMatchPdf(pdf, `tennis-tracker-${slug}-${match.date}.pdf`, `${name1} – ${name2}: ${setsRow.join(" ")}`);
   };
 
+  const warnIfNotSaved = () => { if (storage.lastSaveFailed()) alert(tr("tracker.saveFailed")); };
   const handleSaveNames = (n1, n2) => {
     storage.updateMatch(match.id, buildRenamePatch(match, n1, n2, storage.listMatches().filter((m) => m.id !== match.id), tr("common.player1"), tr("common.player2")));
+    warnIfNotSaved();
     setEditNames(false);
     setTick((x) => x + 1);
   };
@@ -150,12 +152,20 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
     if (err) { alert(tr(err)); return; }
     const sets = manualRowsToSets(rows);
     storage.updateMatch(match.id, { finalSetsOverride: sets });
+    warnIfNotSaved();
     setEditScore(false);
     setTick((x) => x + 1);
   };
 
+  // Powrót do meczu: po kreczu cofa samo zakończenie, po zwykłym końcu ostatni punkt (pomyłka przy piłce meczowej).
+  // Mecz wraca w pauzie liczonej od zakończenia, żeby ta przerwa nie weszła do czasu gry.
   const handleResume = () => {
-    storage.updateMatch(match.id, { status: "in_progress", endReason: null, resultWinner: null, endedAt: null });
+    storage.updateMatch(match.id, {
+      status: "in_progress", endReason: null, resultWinner: null, endedAt: null,
+      pausedAt: match.startedAt != null && match.endedAt != null ? match.endedAt + (match.pausedMs || 0) : null,
+      ...(match.endReason ? {} : { pointLog: match.pointLog.slice(0, -1) }),
+    });
+    warnIfNotSaved();
     onContinue(match.id);
   };
 
@@ -316,8 +326,8 @@ export default function MatchSummaryPage({ matchId, onBack, onContinue, onDelete
           {match.status === "in_progress" && (
             <button style={styles.primaryBtn} onClick={() => onContinue(match.id)}><Icon name="play" size={22} />{tr("summary.continueMatch")}</button>
           )}
-          {match.endReason && match.rules && onContinue && (
-            <button style={styles.secondaryBtn} onClick={handleResume}><Icon name="undo" size={19} />{tr("summary.resumeMatch")}</button>
+          {match.status === "completed" && match.rules && (match.endReason || match.pointLog.length > 0) && (
+            <button style={styles.secondaryBtn} onClick={handleResume}><Icon name="undo" size={19} />{tr(match.endReason ? "summary.resumeMatch" : "summary.undoLastPoint")}</button>
           )}
           {match.status === "completed" && (
             <button style={styles.secondaryBtn} onClick={handlePdf}>

@@ -14,7 +14,7 @@ import { getStoredPalette } from "../theme.js";
 import { MoreButton, MatchOptionsModal, EditNamesModal, EndMatchModal, FinalSetModal } from "./TrackerModals.jsx";
 import { earlySetsRow } from "./earlyEnd.js";
 import { buildLiveExtras } from "./liveExtras.js";
-import { buildRenamePatch, buildSwapServerPatch } from "./matchEdit.js";
+import { buildRenamePatch, buildSwapServerPatch, dropUndoneServeOrder } from "./matchEdit.js";
 
 const INITIAL_STAGE = { name: "serve1", rallyCount: 0, shotType: "forehand", atNet: false, serveUsed: "1st" };
 
@@ -99,18 +99,19 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const pausedMs = match.pausedMs || 0;
   const paused = match.pausedAt != null;
   const activeNow = (paused ? match.pausedAt : now) - pausedMs;
-  const applyPause = (patch) => {
+  // Każda zmiana meczu: zapis (z ostrzeżeniem, gdy się nie uda) i od razu świeża migawka dla widzów,
+  // także przed wyborem serwującego (np. walkower). secondServe: widz nadal widzi „BŁĄD SERWISU”.
+  const save = (patch, secondServe = stage.name === "serve2") => {
     const updated = storage.updateMatch(match.id, patch);
+    setSaveFailed(storage.lastSaveFailed());
     setMatch(updated);
-    // Widz udostępnionego meczu od razu widzi pauzę albo wznowienie.
-    if (updated.liveShareEnabled && updated.initialServer) {
-      publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt)));
-    }
+    if (updated.liveShareEnabled) publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt), secondServe));
+    return updated;
   };
   // Mecz (i licznik całkowitego czasu) rusza dopiero po kliknięciu play.
-  const handleStart = () => applyPause({ startedAt: Date.now() });
-  const handlePause = () => applyPause({ pausedAt: Date.now() });
-  const handleResume = () => applyPause({ pausedMs: pausedMs + (Date.now() - match.pausedAt), pausedAt: null });
+  const handleStart = () => save({ startedAt: Date.now() });
+  const handlePause = () => save({ pausedAt: Date.now() });
+  const handleResume = () => save({ pausedMs: pausedMs + (Date.now() - match.pausedAt), pausedAt: null });
   const score = computeScore(rules, match.pointLog, match.initialServer || TEAM1, match.startedAt);
   const name1 = teamLabel(TEAM1, match.team1.names, match.team2.names, tr("common.player1"), tr("common.player2"));
   const name2 = teamLabel(TEAM2, match.team1.names, match.team2.names, tr("common.player1"), tr("common.player2"));
@@ -124,11 +125,8 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       endedAt: newScore.matchWinner ? (match.endedAt || Date.now() - (match.pausedMs || 0)) : null,
       ...extraPatch,
     };
-    const updated = storage.updateMatch(match.id, patch);
-    setSaveFailed(storage.lastSaveFailed());
-    setMatch(updated);
+    const updated = save(patch, false);
     setStage(INITIAL_STAGE);
-    if (updated.liveShareEnabled) publishLiveScore(updated.id, buildLivePayload(updated, newScore));
     if (newScore.matchWinner) onFinished(updated);
   };
 
@@ -147,18 +145,14 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     if (match.isDoubles) {
       patch.serverOrder = { [team]: [playerName, otherPlayerInTeam(team, playerName)] };
     }
-    const updated = storage.updateMatch(match.id, patch);
-    setMatch(updated);
-    // Widz słyszy od razu, kto zaczyna serwisem (komentator: "Mecz rozpoczyna ...").
-    if (updated.liveShareEnabled) publishLiveScore(updated.id, buildLivePayload(updated, computeScore(rules, updated.pointLog, updated.initialServer, updated.startedAt)));
+    save(patch); // widz słyszy od razu, kto zaczyna serwisem (komentator: "Mecz rozpoczyna ...")
   };
 
   // Ustala kolejność serwisu drużyny, która właśnie zaczyna swój pierwszy w
   // meczu gem serwisowy (wywoływane z bramki tuż przed Header/body niżej).
   const handlePickOtherTeamServer = (team, playerName) => {
     const serverOrder = { ...(match.serverOrder || {}), [team]: [playerName, otherPlayerInTeam(team, playerName)] };
-    const updated = storage.updateMatch(match.id, { serverOrder });
-    setMatch(updated);
+    save({ serverOrder });
   };
 
   // Debel: przed każdym kolejnym setem para wskazuje, kto serwuje pierwszy w jej
@@ -166,18 +160,12 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   const handlePickSetServer = (setIdx, team, playerName) => {
     const prev = match.serverOrderBySet || {};
     const serverOrderBySet = { ...prev, [setIdx]: { ...(prev[setIdx] || {}), [team]: [playerName, otherPlayerInTeam(team, playerName)] } };
-    const updated = storage.updateMatch(match.id, { serverOrderBySet });
-    setMatch(updated);
+    save({ serverOrderBySet });
   };
 
   const handleShareLive = () => {
-    let m = match;
-    if (!m.liveShareEnabled) {
-      m = storage.updateMatch(m.id, { liveShareEnabled: true });
-      setMatch(m);
-    }
-    publishLiveScore(m.id, buildLivePayload(m, computeScore(rules, m.pointLog, m.initialServer || TEAM1, m.startedAt)));
-    shareMatch(`${name1} – ${name2}`, buildLiveShareUrl(m.id));
+    save({ liveShareEnabled: true });
+    shareMatch(`${name1} – ${name2}`, buildLiveShareUrl(match.id));
   };
 
   const liveShareButton = (
@@ -210,11 +198,12 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
       if (match.liveShareEnabled && match.initialServer) publishLiveScore(match.id, buildLivePayload(match, score));
       return;
     }
-    if (match.pointLog.length === 0) return;
+    // Przed pierwszym punktem cofamy wybór serwującego (np. zły zawodnik z pary).
+    if (match.pointLog.length === 0) { save({ initialServer: null, serverOrder: null }); return; }
     const newLog = match.pointLog.slice(0, -1);
     // Cofnięcie do środka drugiego seta unieważnia wybór decydującego seta.
     const back = computeScore(rules, newLog, match.initialServer || TEAM1, match.startedAt);
-    const extra = match.finalSetChosen && back.sets.length < 2 ? { finalSetChosen: false } : {};
+    const extra = { ...dropUndoneServeOrder(match, score, back), ...(match.finalSetChosen && back.sets.length < 2 ? { finalSetChosen: false } : {}) };
     // Automatyczna pauza zmiany stron włączyła się razem z cofanym punktem: zdejmujemy ją.
     const lastT = match.pointLog[match.pointLog.length - 1].t;
     if (paused && lastT != null && match.pausedAt - pausedMs - lastT < 2000) {
@@ -229,43 +218,29 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // serwisu w deblu przenosimy na nowe nazwiska (po pozycji).
   const handleSaveNames = (n1, n2) => {
     const patch = buildRenamePatch(match, n1, n2, storage.listMatches().filter((m) => m.id !== match.id), tr("common.player1"), tr("common.player2"));
-    const updated = storage.updateMatch(match.id, patch);
-    setMatch(updated);
+    save(patch);
     setEditingNames(false);
-    if (updated.liveShareEnabled && updated.initialServer) {
-      publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt)));
-    }
   };
 
   // Pomyłka na starcie: zamiana pierwszego serwującego (punkty i wynik przeliczają się).
   const handleSwapServer = () => {
     setOptionsOpen(false);
     if (!confirm(tr("tracker.swapServerConfirm"))) return;
-    const updated = storage.updateMatch(match.id, buildSwapServerPatch(match));
-    setMatch(updated);
-    if (updated.liveShareEnabled && updated.initialServer) {
-      publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt)));
-    }
+    save(buildSwapServerPatch(match));
   };
 
   const handlePickFinalSet = (superTb) => {
-    const updated = storage.updateMatch(match.id, { rules: { ...match.rules, finalSetSuperTiebreak: superTb }, finalSetChosen: true });
-    setMatch(updated);
-    if (updated.liveShareEnabled) {
-      publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt)));
-    }
+    save({ rules: { ...match.rules, finalSetSuperTiebreak: superTb }, finalSetChosen: true });
   };
 
   // Krecz / walkower / dyskwalifikacja: mecz kończy się przed czasem, wygrywa
   // rywal; punkty zagrane do tej chwili zostają w statystykach.
   const handleEndEarly = (reason, loserTeam) => {
-    const updated = storage.updateMatch(match.id, { status: "completed", endReason: reason, resultWinner: otherTeam(loserTeam), endedAt: activeNow });
-    setSaveFailed(storage.lastSaveFailed());
-    setMatch(updated);
+    const updated = save({
+      status: "completed", endReason: reason, resultWinner: otherTeam(loserTeam), endedAt: activeNow,
+      ...(paused ? { pausedMs: pausedMs + (Date.now() - match.pausedAt), pausedAt: null } : {}), // trwająca pauza wchodzi do czasu całkowitego
+    }, false);
     setEndingMatch(false);
-    if (updated.liveShareEnabled && updated.initialServer) {
-      publishLiveScore(updated.id, buildLivePayload(updated, computeScore(updated.rules, updated.pointLog, updated.initialServer || TEAM1, updated.startedAt)));
-    }
     onFinished(updated);
   };
 
@@ -292,6 +267,13 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
     score.curSetGamesA === score.setStartGames && score.curSetGamesB === score.setStartGames && score.game?.a === "0" && score.game?.b === "0";
   const finalSetModal = needFinalSetChoice && (
     <FinalSetModal superTb={!!rules.finalSetSuperTiebreak} superTo={rules.finalSetSuperTiebreakTo} onPick={handlePickFinalSet} onUndo={handleUndo} />
+  );
+
+  const undoButton = (
+    <button onClick={handleUndo} style={{
+      background: t.tonal, border: "none", color: t.text, borderRadius: 999, padding: "0 14px", minHeight: 40,
+      fontWeight: 650, fontSize: 13, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 6,
+    }} aria-label={tr("common.undo")}><Icon name="undo" size={18} />{narrow ? null : tr("common.undo")}</button>
   );
 
   // Główny zawodnik ze strony startowej ma guzik po wybranej stronie.
@@ -361,6 +343,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
         <div style={{ padding: 16, textAlign: "center", fontSize: 15, fontWeight: 700, color: t.textSub }}>
           {tr("tracker.whoServesOtherTeam", { team: teamName })}
         </div>
+        <div style={{ display: "flex", justifyContent: "center", paddingBottom: 12 }}>{undoButton}</div>
         <div style={{ flex: 1, display: "flex", gap: 2, paddingBottom: "var(--sab)" }}>
           {names.map((nm, i) => (
             <button key={nm} onClick={() => handlePickOtherTeamServer(team, nm)} style={{
@@ -392,6 +375,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
         <div style={{ padding: 16, textAlign: "center", fontSize: 15, fontWeight: 700, color: t.textSub }}>
           {tr("tracker.whoServesSet", { n: setIdxNow + 1, team: teamName })}
         </div>
+        <div style={{ display: "flex", justifyContent: "center", paddingBottom: 12 }}>{undoButton}</div>
         <div style={{ flex: 1, display: "flex", gap: 2, paddingBottom: "var(--sab)" }}>
           {names.map((nm, i) => (
             <button key={nm} onClick={() => handlePickSetServer(setIdxNow, team, nm)} style={{
@@ -517,7 +501,6 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
   // trwa świeży gem 0:0. Wtedy chip pauzy jest podświetlony.
   const atBreak = !paused && changeover;
   const notStarted = match.startedAt == null;
-  const canUndo = match.pointLog.length > 0 || stage.name !== "serve1";
   const PauseChip = (
     <button onClick={notStarted ? handleStart : paused ? handleResume : handlePause} aria-pressed={paused} aria-label={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} title={notStarted ? tr("tracker.start") : paused ? tr("tracker.resume") : tr("tracker.pause")} style={{
       background: paused || notStarted ? t.accent : atBreak ? t.tonalStrong : t.tonal,
@@ -544,12 +527,7 @@ export default function MatchTrackerPage({ matchId, onBack, onFinished, onSurfac
         )}
       </div>
       {PauseChip}
-      <button onClick={handleUndo} disabled={!canUndo || notStarted} style={{
-        background: canUndo ? t.tonal : "transparent", border: "none",
-        color: canUndo ? t.text : t.textMuted, borderRadius: 999, padding: "0 14px", minHeight: 40,
-        fontWeight: 650, fontSize: 13, cursor: canUndo ? "pointer" : "default", fontFamily: "inherit",
-        display: "flex", alignItems: "center", gap: 6, opacity: canUndo ? 1 : 0.6,
-      }} aria-label={tr("common.undo")}><Icon name="undo" size={18} />{narrow ? null : tr("common.undo")}</button>
+      {undoButton}
     </div>
   );
 

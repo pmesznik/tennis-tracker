@@ -330,8 +330,8 @@
     const sum = (a || 0) + (b || 0);
     const pa = sum ? ((a || 0) / sum) * 100 : 50;
     const op = sum ? 1 : 0.25;
-    return '<div class="stat-block"><div class="stat-row"><strong>' + (aText != null ? aText : a) + '</strong><span class="stat-label">' + label +
-      "</span><strong>" + (bText != null ? bText : b) + '</strong></div><div class="bar"><div style="width:' + pa + "%;background:var(--accent);opacity:" + op +
+    return '<div class="stat-block"><div class="stat-row"><strong>' + esc(aText != null ? aText : a) + '</strong><span class="stat-label">' + label +
+      "</span><strong>" + esc(bText != null ? bText : b) + '</strong></div><div class="bar"><div style="width:' + pa + "%;background:var(--accent);opacity:" + op +
       '"></div><div style="width:' + (100 - pa) + "%;background:#B8BCC8;opacity:" + op + '"></div></div></div>';
   }
   function ratio(pair) { return pair && pair[1] ? pair[0] / pair[1] : 0; }
@@ -522,8 +522,8 @@
     const sum = (a || 0) + (b || 0);
     const pa = sum ? ((a || 0) / sum) * 100 : 50;
     const op = sum ? 1 : 0.25;
-    return '<div class="stat-block"><div class="stat-row"><strong style="color:var(--ca)">' + (aText != null ? aText : a) + '</strong><span class="sl">' + label +
-      '</span><strong style="color:var(--cb)">' + (bText != null ? bText : b) + '</strong></div><div class="sbar"><div style="width:' + pa + '%;background:var(--ca);opacity:' + op +
+    return '<div class="stat-block"><div class="stat-row"><strong style="color:var(--ca)">' + esc(aText != null ? aText : a) + '</strong><span class="sl">' + label +
+      '</span><strong style="color:var(--cb)">' + esc(bText != null ? bText : b) + '</strong></div><div class="sbar"><div style="width:' + pa + '%;background:var(--ca);opacity:' + op +
       '"></div><div style="width:' + (100 - pa) + '%;background:var(--cb);opacity:' + op + '"></div></div></div>';
   }
 
@@ -557,15 +557,17 @@
     // Przerysowanie nie może przenosić widza na pierwszy ekran ani na koniec wykresu, który właśnie ogląda.
     const paneX = $id("v2")?.scrollLeft || 0;
     const chartX = [...document.querySelectorAll(".hscroll")].map((e) => (e.scrollLeft + e.clientWidth < e.scrollWidth - 8 ? e.scrollLeft : null));
+    // Po wznowieniu pauzy aplikacja przesuwa czas podwójnego błędu; bez nowego punktu to nadal ten sam, już pokazany.
+    if (prev?.df != null && data.df != null && String(prev.pts) === String(data.pts)) data.df = prev.df;
     const said = commentaryFor(prev, data, CMT.st, CMT.lang); // zawsze, żeby serie liczyły się też przy wyciszeniu
     if (CMT.on) speak(said, CMT.lang);
     caption(said);
     // Kto wchodzi w trakcie punktu, dostaje migawkę sprzed chwili: zegary doliczają jej wiek.
     LIVE.data = data; LIVE.recvAt = prev || !data.ts ? Date.now() : Math.min(Date.now(), data.ts); LIVE.names = [t1, t2];
 
-    const parsed = sets.map((x) => { const m = /^(\d+)-(\d+)/.exec(String(x)); return m ? [Number(m[1]), Number(m[2])] : null; });
+    const parsed = sets.map((x) => { const m = /^\[?(\d+)-(\d+)/.exec(String(x)); return m ? [Number(m[1]), Number(m[2])] : null; });
     const chg = (was, is) => (prev && String(was) !== String(is) ? " chg" : "");
-    const wasSet = (i, side) => (/^(\d+)-(\d+)/.exec(String(prev?.sets?.[i] ?? "0-0")) || [])[side + 1];
+    const wasSet = (i, side) => (/^\[?(\d+)-(\d+)/.exec(String(prev?.sets?.[i] ?? "0-0")) || [])[side + 1];
     const hit = (side) => (prev?.pts && data.pts && data.pts[side] > prev.pts[side] ? " hit" : "");
     const setCells = (side) => parsed.map((pr, i) => pr
       ? '<span class="' + ((side === 0 ? pr[0] > pr[1] : pr[1] > pr[0]) ? "w" : "") + chg(wasSet(i, side), pr[side]) + '">' + pr[side] + "</span>"
@@ -589,6 +591,9 @@
     if (data.d) meta.push(esc(data.d));
     if (surface) meta.push('<span class="dot"></span>' + esc(surface));
 
+    // Tie-break: wynik to po prostu liczba punktów (w gemie 1 punkt to już 15).
+    const won = (c) => String(data.gp || "").split(c).length - 1;
+    const isTb = !!data.gp && String(data.gameA) === String(won("a")) && String(data.gameB) === String(won("b"));
     const hasStats = data.st1 && data.st2;
     const rows =
       (Array.isArray(data.pts) ? statRow2("Wygrane punkty", data.pts[0], data.pts[1]) : "") +
@@ -596,7 +601,7 @@
       (hasStats ? STAT_LABELS.filter(([key]) => key in data.st1).map(([key, label]) => statRow2(label, data.st1[key] ?? 0, data.st2[key] ?? 0)).join("") : "");
 
     const flow = flowSvg2(data.fl);
-    const gameBox = winner ? "" : '<div class="box b-game"><h3>Punkty w gemie</h3>' + gameSvg(data.gp, data.tb, t1, t2) + '<div class="hint">Wygrany punkt przenosi linię na stronę zawodnika. Płaski odcinek to seria punktów.</div></div>';
+    const gameBox = winner ? "" : '<div class="box b-game"><h3>Punkty w gemie</h3>' + gameSvg(data.gp, isTb, t1, t2) + '<div class="hint">Wygrany punkt przenosi linię na stronę zawodnika. Płaski odcinek to seria punktów.</div></div>';
     const setBox = winner ? "" : '<div class="box b-set"><h3>Punkty w secie</h3><div class="legend" style="margin:0 0 4px"><span class="la">▲ ' + esc(t1) + '</span><span style="flex:1"></span><span class="lb">▼ ' + esc(t2) + "</span></div>" + setSvg(data.sp) + '<div class="hint">Każdy punkt to kropka, kreski dzielą gemy (numer u góry). Przesuń w bok, żeby zobaczyć cały set.</div></div>';
     content.innerHTML =
       '<div class="v2top"><div>' + (isPaused ? '<div class="live-badge paused" style="margin:0">PAUZA</div>' : winner ? '<div class="pro-badge" style="margin:0">KONIEC</div>' : '<div class="live-badge" style="margin:0">NA ŻYWO</div>') +
@@ -808,7 +813,7 @@
       '<div class="players">' + esc(data.a) + "</div>" +
       '<div class="vs">vs.</div>' +
       '<div class="players">' + esc(data.b) + "</div>" +
-      '<div class="sets"><span>' + A.mw + " : " + B.mw + "</span></div>" +
+      '<div class="sets"><span>' + esc(A.mw) + " : " + esc(B.mw) + "</span></div>" +
       '<div class="meta">Rozegrane mecze: ' + esc(data.n) + "</div>" +
       '<div class="pro-section"><div class="stat-head"><span>' + esc(data.a) + "</span><span>" + esc(data.b) + "</span></div>" + rows +
       (detailed ? '<div class="time-row"><span>Punkty z ' + esc(data.dm) + " z " + esc(data.n) + " meczów śledzonych punkt po punkcie</span></div>" : "") +

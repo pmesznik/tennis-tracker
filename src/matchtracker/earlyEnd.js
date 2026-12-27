@@ -24,6 +24,8 @@ export function earlyResult(m) {
   const st = sc.setStartGames || 0;
   if (m.endReason !== "walkover" && (sc.curSetGamesA !== st || sc.curSetGamesB !== st)) {
     sets.push({ a: sc.curSetGamesA, b: sc.curSetGamesB, partial: true });
+  } else if (m.endReason !== "walkover" && sc.game?.isSuperTiebreak && +sc.game.a + +sc.game.b > 0) {
+    sets.push({ a: +sc.game.a, b: +sc.game.b, isSuperTiebreak: true, partial: true });
   }
   return { sets, winner: m.resultWinner || null };
 }

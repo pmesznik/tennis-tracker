@@ -223,22 +223,22 @@ export default function MatchSetupPage({ mode, noAutofill, onCancel, onCreated, 
     teamTieId: tieContext?.tieId || null,
   });
 
-  const linkToTie = (match) => {
+  const createMatch = (data) => {
+    const match = storage.createMatch({ ...baseData(), ...data });
+    if (storage.lastSaveFailed()) { alert(tr("tracker.saveFailed")); return; }
     if (tieContext) addMatchToTie(tieContext.tieId, match.id);
-    return match;
+    onCreated(match);
   };
 
   const handleTrackConfirm = (depthKey) => {
-    const match = linkToTie(storage.createMatch({
-      ...baseData(),
+    setShowDepthModal(false);
+    createMatch({
       rules: { ...preset },
       trackingDepth: depthKey,
       initialServer: null,
       status: "in_progress",
       pointLog: [],
-    }));
-    setShowDepthModal(false);
-    onCreated(match);
+    });
   };
 
   const addManualSet = () => setManualSets((s) => (s.length >= 5 ? s : [...s, { a: "", b: "", tbA: "", tbB: "", superTb: false }]));
@@ -253,16 +253,14 @@ export default function MatchSetupPage({ mode, noAutofill, onCancel, onCreated, 
       if (err) { alert(tr(err)); return; }
     }
     const finalSets = resultKind === "walkover" ? [] : manualRowsToSets(manualSets);
-    const match = linkToTie(storage.createMatch({
-      ...baseData(),
+    createMatch({
       rules: null,
       trackingDepth: "basic",
       status: "completed",
       pointLog: [],
       finalSetsOverride: finalSets,
       ...(early ? { endReason: resultKind, resultWinner: loser === "team1" ? "team2" : "team1", endedAt: Date.now() } : {}),
-    }));
-    onCreated(match);
+    });
   };
 
   return (
