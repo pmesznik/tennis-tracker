@@ -63,7 +63,7 @@ const PL = {
   lead: "{l} prowadzi {a} {b}.", tie: "{a} {a}.", tbLead: "{l} prowadzi {a} do {b}.", tbTie: "Po {a}.", gLead: "{l} prowadzi {a} {b} w gemach.", gTie: "{a} {a} w gemach.", sLead: "{l} prowadzi {a} {b} w setach.", sTie: "{a} {a} w setach.", serves: "Serwuje {s}.", setSc: "{a} {b}.",
   start: ["Mecz rozpoczyna {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."], startPl: ["Mecz rozpoczynają {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."],
   fin: "Gem, set i mecz!", win: "Mecz wygrywa {w}.", winPl: "Mecz wygrywają {w}.",
-  setLine: "{o} set: {a} {b}.", took: "Mecz trwał {d}.",
+  setLine: "{o} set: {a} {b}.", stbLine: "Super tie-break: {a} do {b}.", took: "Mecz trwał {d}.",
 };
 const EN = {
   and: " and ", anon: ["Player 1", "Player 2"], voice: "en-US",
@@ -100,7 +100,7 @@ const EN = {
   lead: "{l} leads {a} {b}.", tie: "{a} all.", tbLead: "{l} leads {a} to {b}.", tbTie: "{a} all.", gLead: "{l} leads {a} {b} in games.", gTie: "{a} all in games.", sLead: "{l} leads {a} {b} in sets.", sTie: "{a} all in sets.", serves: "{s} to serve.", setSc: "{a} {b}.",
   start: ["{w} serves first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."], startPl: ["{w} serve first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."],
   fin: "Game, set and match!", win: "{w} wins the match.", winPl: "{w} win the match.",
-  setLine: "{o} set: {a} {b}.", took: "The match lasted {d}.",
+  setLine: "{o} set: {a} {b}.", stbLine: "Super tiebreak: {a} to {b}.", took: "The match lasted {d}.",
 };
 const PACK = { pl: PL, en: EN };
 
@@ -183,6 +183,12 @@ function finalSummary(cur, n1, n2, P, early) {
   const num = (x) => (P.num(+x) ?? x);
   const out = [early ? P.over : P.fin, fill(plural ? P.winPl : P.win, { w: name })];
   (cur.sets || []).forEach((x, i) => {
+    const stb = /^\[(\d+)-(\d+)\]/.exec(String(x)); // "[10-7]"
+    if (stb) {
+      const [a, b] = w1 ? [stb[1], stb[2]] : [stb[2], stb[1]];
+      out.push(fill(P.stbLine, { a: +a < 60 ? num(a) : a, b: +b < 60 ? P.numTo(+b) : b }));
+      return;
+    }
     const m = /^(\d+)-(\d+)/.exec(String(x));
     if (m && P.ord[i + 1] && +m[1] + +m[2] > 0) {
       const [a, b] = w1 ? [m[1], m[2]] : [m[2], m[1]];
@@ -274,6 +280,7 @@ export function commentaryFor(prev, cur, st = newState(), lang = "pl") {
     if (cur.ss === "deuce") out.push(say(st, P, "deuce"));
     else if (cur.ss === "advantage") out.push(say(st, P, "adv", { a: nm(cur.sw) }));
     else if (cur.gameA != null && cur.gameB != null) { const l = lead(P, cur.gameA, cur.gameB, n1, n2, ""); if (l) out.push(l); }
+    if (cur.ss === "changeover") out.push(say(st, P, "chg")); // w tie-breaku co 6 punktów
   }
 
   // Jedna uwaga naraz, od najciekawszej: obroniony break point, podwójne błędy, seria gemów, seria punktów.

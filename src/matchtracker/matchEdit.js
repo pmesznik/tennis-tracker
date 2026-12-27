@@ -29,6 +29,24 @@ export function buildRenamePatch(match, n1, n2, otherMatches, fallback1 = "Gracz
 }
 
 /**
+ * Debel: cofnięcie punktu, który zaczął gem z pytaniem „kto serwuje”, unieważnia
+ * tę odpowiedź, żeby po ponownym dojściu do tego miejsca aplikacja zapytała znowu.
+ * @param score wynik przed cofnięciem, back: wynik po cofnięciu
+ */
+export function dropUndoneServeOrder(match, score, back) {
+  if (!match.isDoubles || back.completedGames === score.completedGames) return {};
+  const without = (obj, key) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => k !== String(key)));
+  const n = score.sets.length;
+  const patch = {};
+  if (score.completedGames === 1) patch.serverOrder = without(match.serverOrder, score.server);
+  if (back.sets.length < n) patch.serverOrderBySet = without(match.serverOrderBySet, n);
+  else if (score.curSetGamesA + score.curSetGamesB - 2 * score.setStartGames === 1 && match.serverOrderBySet?.[n]) {
+    patch.serverOrderBySet = { ...match.serverOrderBySet, [n]: without(match.serverOrderBySet[n], score.server) };
+  }
+  return patch;
+}
+
+/**
  * Zamiana pierwszego serwującego (pomyłka na starcie): odwraca initialServer
  * i serwującego w każdym zapisanym punkcie, więc wynik, statystyki serwisu i
  * break pointy przeliczają się od nowa. Kolejność serwisu zawodników w deblu

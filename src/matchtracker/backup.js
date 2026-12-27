@@ -8,6 +8,8 @@ import { getFavoritePlayers, setFavoritePlayers } from "./players.js";
 import { listTeamTies, replaceAllTeamTies } from "./teamTies.js";
 import { getProfile, saveProfile } from "./profile.js";
 import { localDateStr } from "./time.js";
+import { isNativePlatform } from "./shareLink.js";
+import { translate, getStoredLang } from "../i18n.js";
 
 export function buildBackupData() {
   return {
@@ -21,14 +23,27 @@ export function buildBackupData() {
   };
 }
 
-export function exportBackup() {
+export async function exportBackup() {
   const data = buildBackupData();
   const json = JSON.stringify(data, null, 2);
+  const fileName = `tennis-tracker-backup-${localDateStr()}.json`;
+  // WebView Androida nie pobiera plików z linku, więc w aplikacji plik idzie przez systemowe udostępnianie (jak PDF).
+  if (isNativePlatform()) {
+    try {
+      const { Filesystem, Directory, Encoding } = await import("@capacitor/filesystem");
+      const { Share } = await import("@capacitor/share");
+      const { uri } = await Filesystem.writeFile({ path: fileName, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
+      await Share.share({ title: fileName, files: [uri] });
+    } catch (e) {
+      if (!/cancel/i.test(String(e?.message || e))) alert(translate(getStoredLang(), "share.failed"));
+    }
+    return;
+  }
   const blob = new Blob([json], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `tennis-tracker-backup-${localDateStr()}.json`;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

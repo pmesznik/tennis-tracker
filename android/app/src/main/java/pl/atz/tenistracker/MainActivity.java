@@ -16,10 +16,8 @@ public class MainActivity extends BridgeActivity {
         getBridge().getWebView().evaluateJavascript(
             "(function(){try{return window.appBack?window.appBack()===true:false}catch(e){return false}})()",
             v -> {
-              if (!"true".equals(v)) {
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
-              }
+              // Bez wyłączania tej obsługi: aplikacja zostaje w tle, a po powrocie "wstecz" musi dalej działać.
+              if (!"true".equals(v)) moveTaskToBack(true);
             });
       }
     });

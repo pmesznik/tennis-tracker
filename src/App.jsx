@@ -196,6 +196,7 @@ export default function App() {
   // Przycisk "wstecz" Androida (MainActivity.java woła window.appBack):
   // najpierw zamyka nakładki (okna), potem cofa o jeden ekran, a na liście
   // meczów oddaje sterowanie systemowi (wyjście z aplikacji).
+  const tieOrigin = useRef("list"); // skąd otwarto rywalizacje drużynowe (start albo historia)
   const viewRef = useRef(view);
   viewRef.current = view;
   useEffect(() => {
@@ -212,9 +213,9 @@ export default function App() {
         if (v.tieId) setView({ name: "tieDetail", tieId: v.tieId });
         else backTo(v.origin);
       } else if (v.name === "tieList") {
-        backTo(v.origin);
+        backTo(tieOrigin.current);
       } else if (v.name === "tieSetup" || v.name === "tieDetail") {
-        setView({ name: "tieList", origin: v.origin });
+        setView({ name: "tieList" });
       } else {
         goToList();
       }
@@ -230,6 +231,8 @@ export default function App() {
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
+  // Kolor nawierzchni obowiązuje tylko na ekranach meczu.
+  useEffect(() => { if (view.name.startsWith("tie")) setActiveSurface(null); }, [view.name]);
   useEffect(() => { if (view.name === "summary" || view.name === "start") maybeAutoBackup(); }, [view.name]);
   useEffect(() => {
     if (!showBackup) return undefined;
@@ -304,7 +307,7 @@ export default function App() {
           <button onClick={() => { setMenuOpen(false); setShowBackup(true); }} aria-label={langCtx.t("backup.iconTitle")} title={langCtx.t("backup.iconTitle")} style={navIconBtn(t)} tabIndex={menuOpen ? 0 : -1}>
             <Icon name="save" size={20} />
           </button>
-          <button onClick={() => { setMenuOpen(false); setView({ name: "tieList", origin: viewRef.current.name === "start" ? "start" : "list" }); }} aria-label={langCtx.t("tie.iconTitle")} title={langCtx.t("tie.iconTitle")} style={navIconBtn(t)} tabIndex={menuOpen ? 0 : -1}>
+          <button onClick={() => { setMenuOpen(false); tieOrigin.current = viewRef.current.name; setView({ name: "tieList" }); }} aria-label={langCtx.t("tie.iconTitle")} title={langCtx.t("tie.iconTitle")} style={navIconBtn(t)} tabIndex={menuOpen ? 0 : -1}>
             <Icon name="trophy" size={20} />
           </button>
           <button onClick={() => { setMenuOpen(false); setShowPalette(true); }} aria-label={langCtx.t("palette.iconTitle")} title={langCtx.t("palette.iconTitle")} style={navIconBtn(t)} tabIndex={menuOpen ? 0 : -1}>
@@ -470,7 +473,7 @@ export default function App() {
 
         {view.name === "tieList" && (
           <TeamTieListPage
-            onBack={() => backTo(view.origin)}
+            onBack={() => backTo(tieOrigin.current)}
             onNewTie={() => setView({ name: "tieSetup" })}
             onOpenTie={(tie) => setView({ name: "tieDetail", tieId: tie.id })}
           />

@@ -242,8 +242,9 @@ export default function H2HPage({ initialA, initialB, initialDoubles, scope, onB
   };
   const btn = { ...styles.secondaryBtn, flex: 1, minWidth: 0, fontSize: 13, padding: "0 6px" };
   const opponentsClickable = kind === "singles";
-  const switchKind = (k) => { setKind(k); setNameA(""); setNameB(""); setNote(""); };
-  const switchMode = (m) => { setMode(m); setNameA(""); setNameB(""); setNote(""); };
+  const homeA = scope === "mine" ? initialA || "" : ""; // „Moje statystyki” po zmianie zakładki nadal pokazują mnie, a nie partnera
+  const switchKind = (k) => { setKind(k); setNameA(homeA); setNameB(""); setNote(""); };
+  const switchMode = (m) => { setMode(m); setNameA(homeA); setNameB(""); setNote(""); };
 
   return (
     <FullScreen>
@@ -256,7 +257,7 @@ export default function H2HPage({ initialA, initialB, initialDoubles, scope, onB
             {years.length > 1 && (
               <div role="group" aria-label={tr("season.pick")} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
                 {[...years, "all"].map((y) => (
-                  <button key={y} onClick={() => { setSeason(y); setNameA(""); setNameB(""); }} aria-pressed={season === y} style={{
+                  <button key={y} onClick={() => { setSeason(y); setNameA(homeA); setNameB(""); }} aria-pressed={season === y} style={{
                     minHeight: 40, padding: "0 16px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 14,
                     border: `1px solid ${season === y ? t.accent : t.glassLine}`, background: season === y ? t.tonalStrong : "transparent",
                     color: season === y ? t.text : t.textSub, fontWeight: season === y ? 700 : 500,
