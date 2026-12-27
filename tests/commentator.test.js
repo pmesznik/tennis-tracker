@@ -138,7 +138,15 @@ describe("komentator", () => {
     expect(sc(30, 15)).toContain("Iga prowadzi trzydzieści piętnaście.");
     expect(sc(15, 30)).toContain("Alicja prowadzi trzydzieści piętnaście.");
     expect(sc(15, 15)).toContain("Piętnaście piętnaście.");
-    expect(sc(5, 3, { ss: "tiebreak" })).toContain("Iga prowadzi pięć trzy.");
+    expect(sc(5, 3, { ss: "tiebreak" })).toContain("Iga prowadzi pięć do trzech.");
+    expect(sc(0, 1)).toContain("Alicja prowadzi jeden do zera.");
+    expect(sc("3", "3", { ss: "changeover" })).toContain("Po trzy.");
+    expect(sc("15", "13", { ss: "matchpoint" })).toContain("Iga prowadzi piętnaście do trzynastu.");
+    expect(sc("21", "20")).toContain("Iga prowadzi 21 do 20.");
+    const en = (a, b) => cf(base, at({ pts: [1, 0], gameA: a, gameB: b }), newState(() => 0), "en");
+    expect(en("5", "0")).toContain("Iga leads five to zero.");
+    expect(en("3", "3")).toContain("Three all.");
+    expect(currentScore(at({ ns: 0, sets: ["6-6"], pts: [30, 29], gameA: "2", gameB: "4" }))).toBe("Sześć sześć w gemach. Alicja prowadzi cztery do dwóch. Serwuje Iga.");
     expect(cf(base, at({ pts: [1, 0], gameA: 30, gameB: 30 }), newState(() => 0), "en")).toContain("Thirty all.");
   });
   it("gem: wynik w gemach, tie-break i zmiana stron, set z wynikiem", () => {

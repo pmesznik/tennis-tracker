@@ -10,6 +10,8 @@ export function viewerLang(nav = typeof navigator !== "undefined" ? navigator : 
 
 // ---------- liczebniki ----------
 const PL_NUM = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć", "dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście", "szesnaście", "siedemnaście", "osiemnaście", "dziewiętnaście"];
+// dopełniacz: "pięć do trzech"
+const PL_GEN = ["zera", "jednego", "dwóch", "trzech", "czterech", "pięciu", "sześciu", "siedmiu", "ośmiu", "dziewięciu", "dziesięciu", "jedenastu", "dwunastu", "trzynastu", "czternastu", "piętnastu", "szesnastu", "siedemnastu", "osiemnastu", "dziewiętnastu"];
 const PL_TENS = ["", "", "dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt"];
 const plNum = (n, fem) => {
   if (fem && n === 2) return "dwie";
@@ -28,7 +30,7 @@ const PL = {
   and: " i ", anon: ["Gracz 1", "Gracz 2"], voice: "pl-PL",
   game: { 0: "zero", 15: "piętnaście", 30: "trzydzieści", 40: "czterdzieści" },
   ord: ["", "Pierwszy", "Drugi", "Trzeci", "Czwarty", "Piąty"],
-  num: (n) => plNum(n),
+  num: (n) => plNum(n), numTo: (n) => PL_GEN[n],
   gems: (n) => plNum(n) + (few(n) ? " gemy" : " gemów"),
   points: (n) => plNum(n) + (few(n) ? " punkty" : " punktów"),
   dfs: (n) => plNum(n) + (few(n) ? " podwójne błędy" : " podwójnych błędów"),
@@ -56,7 +58,7 @@ const PL = {
   bp: ["{r} ma break pointa!", "{r} ma szansę na przełamanie!"],
   setBreak: ["Przerwa między setami.", "Krótka przerwa po secie."], over: "Koniec meczu.",
   tb: ["Tie-break!", "Będzie tie-break."], chg: ["Zmiana stron.", "Zawodnicy zmieniają strony."],
-  lead: "{l} prowadzi {a} {b}.", tie: "{a} {a}.", gLead: "{l} prowadzi {a} {b} w gemach.", gTie: "{a} {a} w gemach.", sLead: "{l} prowadzi {a} {b} w setach.", sTie: "{a} {a} w setach.", serves: "Serwuje {s}.", setSc: "{a} {b}.",
+  lead: "{l} prowadzi {a} {b}.", tie: "{a} {a}.", tbLead: "{l} prowadzi {a} do {b}.", tbTie: "Po {a}.", gLead: "{l} prowadzi {a} {b} w gemach.", gTie: "{a} {a} w gemach.", sLead: "{l} prowadzi {a} {b} w setach.", sTie: "{a} {a} w setach.", serves: "Serwuje {s}.", setSc: "{a} {b}.",
   start: ["Mecz rozpoczyna {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."], startPl: ["Mecz rozpoczynają {w}.", "Zaczynamy! Pierwszy serwis: {w}.", "Pierwszy serwis należy do: {w}."],
   fin: "Gem, set i mecz!", win: "Mecz wygrywa {w}.", winPl: "Mecz wygrywają {w}.",
   setLine: "{o} set: {a} {b}.", took: "Mecz trwał {d}.",
@@ -65,7 +67,7 @@ const EN = {
   and: " and ", anon: ["Player 1", "Player 2"], voice: "en-US",
   game: { 0: "love", 15: "fifteen", 30: "thirty", 40: "forty" },
   ord: ["", "First", "Second", "Third", "Fourth", "Fifth"],
-  num: enNum,
+  num: enNum, numTo: enNum,
   gems: (n) => enNum(n) + " games",
   points: (n) => enNum(n) + " points",
   dfs: (n) => enNum(n) + " double faults",
@@ -93,7 +95,7 @@ const EN = {
   bp: ["Break point for {r}!", "{r} has a break point!"],
   setBreak: ["Set break.", "A short break between sets."], over: "The match is over.",
   tb: ["Tiebreak!", "We're going to a tiebreak."], chg: ["Change of ends.", "Players change ends."],
-  lead: "{l} leads {a} {b}.", tie: "{a} all.", gLead: "{l} leads {a} {b} in games.", gTie: "{a} all in games.", sLead: "{l} leads {a} {b} in sets.", sTie: "{a} all in sets.", serves: "{s} to serve.", setSc: "{a} {b}.",
+  lead: "{l} leads {a} {b}.", tie: "{a} all.", tbLead: "{l} leads {a} to {b}.", tbTie: "{a} all.", gLead: "{l} leads {a} {b} in games.", gTie: "{a} all in games.", sLead: "{l} leads {a} {b} in sets.", sTie: "{a} all in sets.", serves: "{s} to serve.", setSc: "{a} {b}.",
   start: ["{w} serves first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."], startPl: ["{w} serve first.", "Here we go! {w} to serve.", "The match begins, {w} on serve."],
   fin: "Game, set and match!", win: "{w} wins the match.", winPl: "{w} win the match.",
   setLine: "{o} set: {a} {b}.", took: "The match lasted {d}.",
@@ -152,12 +154,15 @@ const say = (st, P, key, o) => fill(pick(st, key, P[key]), o || {});
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 // kind: "" punkty, "g" gemy, "s" sety.
 function lead(P, a, b, n1, n2, kind) {
-  const T = { "": [P.lead, P.tie], g: [P.gLead, P.gTie], s: [P.sLead, P.sTie] }[kind];
-  const w = (v) => P.game[v] ?? (Number.isInteger(+v) && +v < 20 ? P.num(+v) : v);
+  // Tie-break poznajemy po punktach spoza 0/15/30/40. Samo "pięć trzy" brzmi jak ułamek, stąd "pięć do trzech".
+  const tb = !kind && !(a in P.game && b in P.game);
+  const T = { "": tb ? [P.tbLead, P.tbTie] : [P.lead, P.tie], g: [P.gLead, P.gTie], s: [P.sLead, P.sTie] }[kind];
+  const spell = (v, f) => (Number.isInteger(+v) && +v < 20 ? f(+v) : v);
+  const w = (v) => (tb ? null : P.game[v]) ?? spell(v, P.num), to = tb ? (v) => spell(v, P.numTo) : w;
   const x = +a, y = +b;
   if (Number.isNaN(x) || Number.isNaN(y)) return ""; // np. "Ad": opisuje to osobny komunikat przewagi
   if (x === y) return cap(fill(T[1], { a: w(a) }));
-  return fill(T[0], x > y ? { l: n1, a: w(a), b: w(b) } : { l: n2, a: w(b), b: w(a) });
+  return fill(T[0], x > y ? { l: n1, a: w(a), b: to(b) } : { l: n2, a: w(b), b: to(a) });
 }
 
 const setDone = (x) => {
