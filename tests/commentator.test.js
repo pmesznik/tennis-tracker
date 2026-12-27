@@ -142,7 +142,9 @@ describe("komentator", () => {
     expect(sc(0, 1)).toContain("Alicja prowadzi jeden do zera.");
     expect(sc("3", "3", { ss: "changeover" })).toContain("Po trzy.");
     expect(sc("15", "13", { ss: "matchpoint" })).toContain("Iga prowadzi piętnaście do trzynastu.");
-    expect(sc("21", "20")).toContain("Iga prowadzi 21 do 20.");
+    expect(sc("21", "20")).toContain("Iga prowadzi dwadzieścia jeden do dwudziestu.");
+    expect(sc("21", "23")).toContain("Alicja prowadzi dwadzieścia trzy do dwudziestu jeden.");
+    expect(sc("24", "22")).toContain("Iga prowadzi dwadzieścia cztery do dwudziestu dwóch.");
     const en = (a, b) => cf(base, at({ pts: [1, 0], gameA: a, gameB: b }), newState(() => 0), "en");
     expect(en("5", "0")).toContain("Iga leads five to zero.");
     expect(en("3", "3")).toContain("Three all.");

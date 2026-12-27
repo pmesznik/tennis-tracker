@@ -13,6 +13,8 @@ const PL_NUM = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "
 // dopełniacz: "pięć do trzech"
 const PL_GEN = ["zera", "jednego", "dwóch", "trzech", "czterech", "pięciu", "sześciu", "siedmiu", "ośmiu", "dziewięciu", "dziesięciu", "jedenastu", "dwunastu", "trzynastu", "czternastu", "piętnastu", "szesnastu", "siedemnastu", "osiemnastu", "dziewiętnastu"];
 const PL_TENS = ["", "", "dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt"];
+const PL_TENS_GEN = ["", "", "dwudziestu", "trzydziestu", "czterdziestu", "pięćdziesięciu"];
+const plGen = (n) => (n < 20 ? PL_GEN[n] : PL_TENS_GEN[Math.floor(n / 10)] + (n % 10 ? " " + (n % 10 === 1 ? "jeden" : PL_GEN[n % 10]) : ""));
 const plNum = (n, fem) => {
   if (fem && n === 2) return "dwie";
   if (n < 20) return PL_NUM[n];
@@ -30,7 +32,7 @@ const PL = {
   and: " i ", anon: ["Gracz 1", "Gracz 2"], voice: "pl-PL",
   game: { 0: "zero", 15: "piętnaście", 30: "trzydzieści", 40: "czterdzieści" },
   ord: ["", "Pierwszy", "Drugi", "Trzeci", "Czwarty", "Piąty"],
-  num: (n) => plNum(n), numTo: (n) => PL_GEN[n],
+  num: (n) => plNum(n), numTo: plGen,
   gems: (n) => plNum(n) + (few(n) ? " gemy" : " gemów"),
   points: (n) => plNum(n) + (few(n) ? " punkty" : " punktów"),
   dfs: (n) => plNum(n) + (few(n) ? " podwójne błędy" : " podwójnych błędów"),
@@ -157,7 +159,7 @@ function lead(P, a, b, n1, n2, kind) {
   // Tie-break poznajemy po punktach spoza 0/15/30/40. Samo "pięć trzy" brzmi jak ułamek, stąd "pięć do trzech".
   const tb = !kind && !(a in P.game && b in P.game);
   const T = { "": tb ? [P.tbLead, P.tbTie] : [P.lead, P.tie], g: [P.gLead, P.gTie], s: [P.sLead, P.sTie] }[kind];
-  const spell = (v, f) => (Number.isInteger(+v) && +v < 20 ? f(+v) : v);
+  const spell = (v, f) => (Number.isInteger(+v) && +v < 60 ? f(+v) : v); // cyfry głos źle odmienia
   const w = (v) => (tb ? null : P.game[v]) ?? spell(v, P.num), to = tb ? (v) => spell(v, P.numTo) : w;
   const x = +a, y = +b;
   if (Number.isNaN(x) || Number.isNaN(y)) return ""; // np. "Ad": opisuje to osobny komunikat przewagi
